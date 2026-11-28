@@ -6,12 +6,22 @@ use axum::{
 use crate::api::AppState;
 use crate::db;
 use crate::error::{AppError, AppResult};
-use crate::models::{Game, GamesQuery, PaginatedGames};
+use crate::models::{Game, GameFilterOptions, GamesQuery, PaginatedGames};
 
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/games", get(list_games))
+        .route("/games/filters", get(filter_options))
         .route("/games/{id}", get(get_game))
+}
+
+async fn filter_options(
+    State(state): State<AppState>,
+) -> AppResult<Json<GameFilterOptions>> {
+    let db = state.db.clone();
+    let result = tokio::task::spawn_blocking(move || db::games::filter_options(&db)).await
+        .map_err(|e| AppError::Internal(e.to_string()))??;
+    Ok(Json(result))
 }
 
 async fn list_games(

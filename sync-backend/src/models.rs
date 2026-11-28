@@ -277,6 +277,14 @@ pub struct PaginatedGames {
     pub games: Vec<Game>,
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameFilterOptions {
+    pub sources: Vec<String>,
+    pub genres: Vec<String>,
+    pub tags: Vec<String>,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct GamesQuery {
     pub q: Option<String>,
@@ -285,6 +293,8 @@ pub struct GamesQuery {
     pub category: Option<String>,
     pub tag: Option<String>,
     pub installed_on: Option<String>,
+    pub include_hidden: Option<bool>,
+    pub played: Option<bool>,
     pub limit: Option<i64>,
     pub offset: Option<i64>,
     pub sort: Option<String>,

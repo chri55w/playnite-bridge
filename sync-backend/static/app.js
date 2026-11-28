@@ -286,6 +286,7 @@ let gamesTotalCount = 0;
 let gamesLoading = false;
 let gamesAllLoaded = false;
 let gamesView = localStorage.getItem('playnite-library-view') === 'list' ? 'list' : 'covers';
+let gameFilterOptionsLoading = false;
 const coverSizeDefault = 150;
 const coverSizeMin = 110;
 const coverSizeMax = 260;
@@ -342,9 +343,42 @@ function gamesQuery(limit, offset) {
     params.set('descending', params.get('sort') !== 'name' ? 'true' : 'false');
     const search = document.getElementById('game-search').value;
     const source = document.getElementById('game-source-filter').value;
+    const genre = document.getElementById('game-genre-filter').value;
+    const tag = document.getElementById('game-tag-filter').value;
+    const played = document.getElementById('game-played-filter').value;
     if (search) params.set('q', search);
     if (source) params.set('source', source);
+    if (genre) params.set('genre', genre);
+    if (tag) params.set('tag', tag);
+    if (played) params.set('played', played);
+    params.set('include_hidden', document.getElementById('game-show-hidden').checked ? 'true' : 'false');
     return params;
+}
+
+function addFilterOptions(selectId, values) {
+    const select = document.getElementById(selectId);
+    values.forEach(value => {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = value;
+        select.appendChild(option);
+    });
+}
+
+async function loadGameFilterOptions() {
+    if (gameFilterOptionsLoading || document.getElementById('game-source-filter').dataset.loaded) return;
+    gameFilterOptionsLoading = true;
+    try {
+        const options = await api('/games/filters');
+        addFilterOptions('game-source-filter', options.sources);
+        addFilterOptions('game-genre-filter', options.genres);
+        addFilterOptions('game-tag-filter', options.tags);
+        document.getElementById('game-source-filter').dataset.loaded = '1';
+    } catch (e) {
+        console.error('Game filter options load failed:', e);
+    } finally {
+        gameFilterOptionsLoading = false;
+    }
 }
 
 function setGamesView(view) {
@@ -430,20 +464,7 @@ async function loadGames(reset = true) {
         gamesOffset += data.games.length;
         if (gamesOffset >= data.total || data.games.length < gamesLimit) gamesAllLoaded = true;
 
-        // Populate source filter (once)
-        const sel = document.getElementById('game-source-filter');
-        if (!sel.dataset.loaded) {
-            try {
-                const overview = await api('/dashboard/overview');
-                overview.topSources.forEach(s => {
-                    const opt = document.createElement('option');
-                    opt.value = s.source;
-                    opt.textContent = `${s.source} (${s.count})`;
-                    sel.appendChild(opt);
-                });
-            } catch (_) {}
-            sel.dataset.loaded = '1';
-        }
+        loadGameFilterOptions();
     } catch (e) {
         console.error('Games load failed:', e);
     } finally {
@@ -478,6 +499,10 @@ document.getElementById('game-search')?.addEventListener('input', () => {
     searchTimer = setTimeout(() => loadGames(true), 250);
 });
 document.getElementById('game-source-filter')?.addEventListener('change', () => loadGames(true));
+document.getElementById('game-genre-filter')?.addEventListener('change', () => loadGames(true));
+document.getElementById('game-tag-filter')?.addEventListener('change', () => loadGames(true));
+document.getElementById('game-played-filter')?.addEventListener('change', () => loadGames(true));
+document.getElementById('game-show-hidden')?.addEventListener('change', () => loadGames(true));
 document.getElementById('game-sort')?.addEventListener('change', () => loadGames(true));
 document.getElementById('cover-size')?.addEventListener('input', (event) => setCoverSize(event.target.value));
 document.getElementById('games-view-covers')?.addEventListener('click', () => setGamesView('covers'));

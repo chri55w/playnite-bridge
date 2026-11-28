@@ -1,6 +1,6 @@
 use super::Db;
 use crate::error::{AppError, AppResult};
-use crate::models::{CollectionRemoval, Game, GameLink, GamesQuery, PaginatedGames, SourceCount};
+use crate::models::{CollectionRemoval, Game, GameFilterOptions, GameLink, GamesQuery, PaginatedGames, SourceCount};
 
 /// Compute canonical key from source + gameId. Returns None if either is missing.
 pub fn canonical_key(source: Option<&str>, game_id: Option<&str>) -> Option<String> {
@@ -238,6 +238,12 @@ pub fn list(db: &Db, query: &GamesQuery) -> AppResult<PaginatedGames> {
         params.push(Box::new(client_id.clone()));
         param_idx += 1;
     }
+    if query.include_hidden == Some(false) {
+        where_clauses.push("g.hidden = 0".into());
+    }
+    if let Some(played) = query.played {
+        where_clauses.push(if played { "g.playtime > 0".into() } else { "g.playtime = 0".into() });
+    }
 
     let where_sql = if where_clauses.is_empty() { String::new() } else { format!("WHERE {}", where_clauses.join(" AND ")) };
     let sort_col = match query.sort.as_deref() {
@@ -297,6 +303,21 @@ pub fn sources_count(db: &Db) -> AppResult<Vec<SourceCount>> {
     let results = stmt.query_map([], |row| Ok(SourceCount { source: row.get(0)?, count: row.get(1)? }))?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(results)
+}
+
+pub fn filter_options(db: &Db) -> AppResult<GameFilterOptions> {
+    let conn = db.lock().unwrap();
+    let values = |sql: &str| -> Result<Vec<String>, rusqlite::Error> {
+        let mut stmt = conn.prepare(sql)?;
+        let rows = stmt.query_map([], |row| row.get(0))?;
+        rows.collect()
+    };
+
+    Ok(GameFilterOptions {
+        sources: values("SELECT DISTINCT source FROM games WHERE source IS NOT NULL AND source != '' ORDER BY source")?,
+        genres: values("SELECT name FROM collection_items WHERE type = 'genre' ORDER BY name")?,
+        tags: values("SELECT name FROM collection_items WHERE type = 'tag' ORDER BY name")?,
+    })
 }
 
 /// Collect all distinct non-null image hashes currently referenced by games.
@@ -421,6 +442,14 @@ mod tests {
     use super::*;
     use crate::db;
 
+    fn empty_query() -> GamesQuery {
+        GamesQuery {
+            q: None, source: None, genre: None, category: None, tag: None,
+            installed_on: None, include_hidden: None, played: None,
+            limit: None, offset: None, sort: None, descending: None,
+        }
+    }
+
     fn test_game(id: &str, status: &str, modified: &str) -> Game {
         Game {
             id: id.into(),
@@ -475,6 +504,38 @@ mod tests {
 
         assert_eq!(after_stale.completion_status, Some("Abandoned".into()));
         assert_eq!(after_stale.updated_at, before_stale.updated_at);
+    }
+
+    #[test]
+    fn list_filters_hidden_and_played_games_and_exposes_genre_and_tag_options() {
+        let db = db::open_in_memory().unwrap();
+        db::migrations::run(&db).unwrap();
+        let conn = db.lock().unwrap();
+        conn.execute("INSERT INTO games (id, name, hidden, playtime) VALUES ('unplayed', 'Unplayed', 0, 0)", []).unwrap();
+        conn.execute("INSERT INTO games (id, name, hidden, playtime, source) VALUES ('played', 'Played', 0, 60, 'Steam')", []).unwrap();
+        conn.execute("INSERT INTO games (id, name, hidden, playtime) VALUES ('hidden', 'Hidden', 1, 60)", []).unwrap();
+        conn.execute("INSERT INTO collection_items (type, name) VALUES ('genre', 'RPG'), ('tag', 'Co-op')", []).unwrap();
+        conn.execute("INSERT INTO game_collections (game_id, collection_id) SELECT 'played', id FROM collection_items", []).unwrap();
+        drop(conn);
+
+        let mut visible = empty_query();
+        visible.include_hidden = Some(false);
+        assert_eq!(list(&db, &visible).unwrap().total, 2);
+
+        let mut played = empty_query();
+        played.include_hidden = Some(false);
+        played.played = Some(true);
+        assert_eq!(list(&db, &played).unwrap().games[0].id, "played");
+
+        let mut unplayed = empty_query();
+        unplayed.include_hidden = Some(false);
+        unplayed.played = Some(false);
+        assert_eq!(list(&db, &unplayed).unwrap().games[0].id, "unplayed");
+
+        let options = filter_options(&db).unwrap();
+        assert_eq!(options.sources, vec!["Steam"]);
+        assert_eq!(options.genres, vec!["RPG"]);
+        assert_eq!(options.tags, vec!["Co-op"]);
     }
 }
 

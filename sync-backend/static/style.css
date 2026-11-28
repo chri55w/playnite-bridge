@@ -704,6 +704,26 @@ body {
     text-align: right;
 }
 
+.library-filter-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    padding: 7px 9px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.library-filter-toggle input {
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
 .btn-toolbar {
     padding: 7px 10px;
     border: 1px solid var(--border);

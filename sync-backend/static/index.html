@@ -173,12 +173,23 @@
                         <input type="text" id="game-search" placeholder="Search games...">
                     </div>
                     <select id="game-source-filter" class="select-field"><option value="">All Sources</option></select>
+                    <select id="game-genre-filter" class="select-field"><option value="">All Genres</option></select>
+                    <select id="game-tag-filter" class="select-field"><option value="">All Tags</option></select>
+                    <select id="game-played-filter" class="select-field">
+                        <option value="">All Play States</option>
+                        <option value="true">Played</option>
+                        <option value="false">Unplayed</option>
+                    </select>
                     <select id="game-sort" class="select-field">
                         <option value="name">Name</option>
                         <option value="playtime">Playtime</option>
                         <option value="lastplayed">Last Played</option>
                         <option value="added">Added</option>
                     </select>
+                    <label class="library-filter-toggle">
+                        <input id="game-show-hidden" type="checkbox">
+                        <span>Show hidden</span>
+                    </label>
                     <label id="cover-size-control" class="cover-size-control">
                         <span>Cover size</span>
                         <input id="cover-size" type="range" min="110" max="260" step="10" value="150" aria-label="Cover art size">
@@ -319,6 +330,6 @@
 
     <div id="toast" class="toast"></div>
 
-    <script src="app.js?v=1.5.3-headless.9"></script>
+    <script src="app.js?v=1.5.3-headless.10"></script>
 </body>
 </html>

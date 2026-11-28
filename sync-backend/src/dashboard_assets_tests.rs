@@ -49,3 +49,13 @@ fn library_loads_additional_pages_when_the_initial_page_cannot_scroll() {
     assert!(DASHBOARD_JS.contains("requestAnimationFrame(() => loadGames(false))"));
     assert!(DASHBOARD_JS.contains("window.addEventListener('resize', loadMoreGamesIfViewportHasSpace)"));
 }
+
+#[test]
+fn library_ships_the_requested_filter_controls() {
+    for control in ["game-genre-filter", "game-tag-filter", "game-played-filter", "game-show-hidden"] {
+        assert!(DASHBOARD_HTML.contains(control), "missing {control}");
+    }
+    assert!(DASHBOARD_JS.contains("params.set('include_hidden'"));
+    assert!(DASHBOARD_JS.contains("params.set('played', played)"));
+    assert!(DASHBOARD_JS.contains("api('/games/filters')"));
+}
