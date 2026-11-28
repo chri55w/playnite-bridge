@@ -520,6 +520,21 @@ body {
     background: var(--surface);
 }
 
+.game-open { cursor: pointer; }
+.game-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.game-detail-layout { display: flex; gap: 24px; align-items: flex-start; }
+.game-detail-cover { width: 200px; flex-shrink: 0; border-radius: var(--radius-lg); overflow: hidden; }
+.game-detail-content { min-width: 0; max-width: 900px; }
+.game-detail-content h2 { color: var(--text-bright); font-size: 22px; margin-bottom: 16px; }
+.game-detail-content h3 { color: var(--text-bright); margin: 18px 0 6px; }
+.game-detail-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.game-detail-fields dt { color: var(--text-dim); font-size: 11px; }
+.game-detail-fields dd { overflow-wrap: anywhere; }
+.game-detail-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.game-detail-content ul { padding-left: 18px; }
+.game-detail-content a { color: var(--cyan); overflow-wrap: anywhere; }
+@media (max-width: 600px) { .game-detail-layout { flex-direction: column; } .game-detail-cover { width: 140px; } }
+
 .game-cover {
     position: relative;
     aspect-ratio: 2 / 3;

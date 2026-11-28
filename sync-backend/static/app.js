@@ -313,7 +313,7 @@ function gameCover(g) {
 }
 
 function gameCard(g) {
-    return `<article class="game-card" title="${esc(g.name)}">
+    return `<article class="game-card game-open" tabindex="0" role="button" data-game-id="${esc(g.id)}" aria-label="View ${esc(g.name)}" title="${esc(g.name)}">
         ${gameCover(g)}
         <div class="game-card-body">
             <div class="game-card-title">${esc(g.name)}</div>
@@ -326,7 +326,7 @@ function gameCard(g) {
 }
 
 function gameListRow(g) {
-    return `<tr>
+    return `<tr class="game-open" tabindex="0" role="button" data-game-id="${esc(g.id)}" aria-label="View ${esc(g.name)}">
         <td style="font-weight:500;color:var(--text-bright)">${esc(g.name)}</td>
         <td>${g.source ? `<span class="badge badge-source">${esc(g.source)}</span>` : '<span style="color:var(--text-muted)">—</span>'}</td>
         <td style="font-family:var(--font-mono);font-size:11px">${formatHours(g.playtime)}</td>
@@ -334,6 +334,46 @@ function gameListRow(g) {
         <td style="font-size:11px;color:var(--text-dim)">${esc(g.completionStatus) || '—'}</td>
     </tr>`;
 }
+
+let detailRequest = 0;
+async function openGameDetail(id) {
+    const request = ++detailRequest;
+    document.getElementById('page-games').classList.remove('active');
+    document.getElementById('page-game-detail').classList.add('active');
+    const detail = document.getElementById('game-detail');
+    detail.textContent = 'Loading game details…';
+    try {
+        const g = await api(`/games/${encodeURIComponent(id)}`);
+        if (request !== detailRequest) return;
+        const fields = [ ['Source', g.source], ['Status', g.completionStatus], ['Playtime', formatHours(g.playtime)],
+            ['Genres', (g.genres || []).map(esc).join(', ')], ['Tags', (g.tags || []).map(esc).join(', ')],
+            ['Platforms', (g.platforms || []).map(esc).join(', ')], ['Developers', (g.developers || []).map(esc).join(', ')],
+            ['Publishers', (g.publishers || []).map(esc).join(', ')], ['Release date', g.releaseDate] ];
+        const links = (g.links || []).filter(link => { try { return ['http:', 'https:'].includes(new URL(link.url).protocol); } catch (_) { return false; } });
+        detail.innerHTML = `<div class="game-detail-layout"><div class="game-detail-cover">${gameCover(g)}</div><div class="game-detail-content">
+            <h2>${esc(g.name)}</h2><dl class="game-detail-fields">${fields.filter(([, value]) => value).map(([label, value]) => `<div><dt>${label}</dt><dd>${['Playtime', 'Genres', 'Tags', 'Platforms', 'Developers', 'Publishers'].includes(label) ? value : esc(value)}</dd></div>`).join('')}</dl>
+            ${g.description ? `<h3>Description</h3><div class="game-detail-text">${esc(g.description)}</div>` : ''}
+            ${g.notes ? `<h3>Notes</h3><div class="game-detail-text">${esc(g.notes)}</div>` : ''}
+            ${links.length ? `<h3>Links</h3><ul>${links.map(link => `<li><a href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">${esc(link.name || link.url)}</a></li>`).join('')}</ul>` : ''}
+            </div></div>`;
+    } catch (e) {
+        if (request === detailRequest) detail.textContent = 'Could not load game details. Please try again.';
+    }
+}
+
+document.getElementById('games-scroll-container').addEventListener('click', event => {
+    const item = event.target.closest('.game-open');
+    if (item) openGameDetail(item.dataset.gameId);
+});
+document.getElementById('games-scroll-container').addEventListener('keydown', event => {
+    const item = event.target.closest('.game-open');
+    if (item && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openGameDetail(item.dataset.gameId); }
+});
+document.getElementById('game-detail-back').addEventListener('click', () => {
+    detailRequest++;
+    document.getElementById('page-game-detail').classList.remove('active');
+    document.getElementById('page-games').classList.add('active');
+});
 
 function gamesQuery(limit, offset) {
     const params = new URLSearchParams({

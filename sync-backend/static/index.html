@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Playnite Sync</title>
     <link rel="icon" href="favicon.png" type="image/png">
-    <link rel="stylesheet" href="style.css?v=1.5.3-headless.8">
+    <link rel="stylesheet" href="style.css?v=1.5.3-headless.11">
 </head>
 <body>
     <!-- Status bar -->
@@ -226,6 +226,14 @@
                 </div>
             </section>
 
+            <section id="page-game-detail" class="page">
+                <div class="page-header">
+                    <button id="game-detail-back" class="btn-toolbar" type="button">← Library</button>
+                    <h1>Game details</h1>
+                </div>
+                <div id="game-detail" aria-live="polite"></div>
+            </section>
+
             <!-- Sync Log -->
             <section id="page-sync-log" class="page">
                 <div class="page-header">
@@ -330,6 +338,6 @@
 
     <div id="toast" class="toast"></div>
 
-    <script src="app.js?v=1.5.3-headless.10"></script>
+    <script src="app.js?v=1.5.3-headless.11"></script>
 </body>
 </html>
