@@ -149,3 +149,16 @@ Now the Xbox/Legion/ROG button opens Playnite in fullscreen. To remove: click Un
 ## License
 
 [MIT](LICENSE)
+
+## Self-hosted Docker backend
+
+See the [Docker deployment guide](deploy/docker/README.md).
+
+## Additions in this fork
+
+- **Headless Linux backend** — runs the sync server without the Windows tray UI.
+- **Docker deployment** — Compose configuration with persistent SQLite and artwork storage.
+- **Reliable large-library pulls** — cursor pagination handles games updated in the same second.
+- **Library views** — switch the dashboard between cover-art and compact list views.
+- **CSV export** — download the current library search and source-filter results.
+- **Verified backups** — create, verify, and restore archives containing the database and artwork.

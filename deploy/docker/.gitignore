@@ -1,0 +1,6 @@
+data/
+backups/
+*.tar.gz
+*.image.tar
+__pycache__/
+validation-output/
