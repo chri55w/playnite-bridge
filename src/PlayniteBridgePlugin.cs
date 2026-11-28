@@ -31,6 +31,7 @@ namespace PlayniteBridge
         private SyncClient _syncClient;
         private SyncState _syncState;
         private GameSerializationService _serializer;
+        private HowLongToBeatIntegrationService _howLongToBeat;
         private CollectionResolver _resolver;
         private Timer _syncTimer;
         private Timer _debounceSyncTimer;
@@ -47,7 +48,8 @@ namespace PlayniteBridge
         {
             // Services
             _resolver = new CollectionResolver();
-            _serializer = new GameSerializationService();
+            _howLongToBeat = new HowLongToBeatIntegrationService(PlayniteApi.Paths.ExtensionsDataPath);
+            _serializer = new GameSerializationService(_howLongToBeat);
             var queryService = new GameQueryService();
             var evalService = new EvalService();
             var jsonHelper = new JsonHelper();
@@ -203,7 +205,7 @@ namespace PlayniteBridge
                 : _settingsViewModel.Settings.SyncBackendUrl;
             _syncClient = new SyncClient(backendUrl, _syncState.ApiKey ?? "");
             _syncEngine = new SyncEngine(PlayniteApi, _syncClient, _syncState,
-                _serializer, _resolver, () => GetPluginUserDataPath())
+                _serializer, _resolver, () => GetPluginUserDataPath(), _howLongToBeat.ChangedSince)
             {
                 SyncImages = _settingsViewModel.Settings.SyncImages
             };

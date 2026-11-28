@@ -20,6 +20,7 @@ namespace PlayniteBridge.Services
         private readonly GameSerializationService _serializer;
         private readonly CollectionResolver _resolver;
         private readonly Func<string> _getPluginDataPath;
+        private readonly Func<DateTime?, bool> _howLongToBeatChanged;
         private readonly object _syncLock = new object();
         private volatile bool _isSyncing;
         internal volatile bool IsApplyingPull;
@@ -31,7 +32,7 @@ namespace PlayniteBridge.Services
 
         public SyncEngine(IPlayniteAPI api, SyncClient client, SyncState state,
             GameSerializationService serializer, CollectionResolver resolver,
-            Func<string> getPluginDataPath)
+            Func<string> getPluginDataPath, Func<DateTime?, bool> howLongToBeatChanged = null)
         {
             _api = api;
             _client = client;
@@ -39,6 +40,7 @@ namespace PlayniteBridge.Services
             _serializer = serializer;
             _resolver = resolver;
             _getPluginDataPath = getPluginDataPath;
+            _howLongToBeatChanged = howLongToBeatChanged;
         }
 
         /// <summary>Check commands, then push diff, then pull diff.</summary>
@@ -229,8 +231,9 @@ namespace PlayniteBridge.Services
             }
 
             // Collect games with canonical keys, changed since cursor
+            var refreshHowLongToBeat = _howLongToBeatChanged != null && _howLongToBeatChanged(since);
             var allGames = _api.Database.Games
-                .Where(g => since == null || g.Modified == null || g.Modified.Value.ToUniversalTime() > since)
+                .Where(g => refreshHowLongToBeat || since == null || g.Modified == null || g.Modified.Value.ToUniversalTime() > since)
                 .ToList();
 
             var games = allGames.Where(g => HasCanonicalKey(g)).ToList();

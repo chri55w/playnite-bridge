@@ -111,23 +111,59 @@ pub struct Game {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_activity: Option<String>,
     // Collections (resolved from join tables)
-    #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub genres: Vec<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub categories: Vec<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub tags: Vec<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub features: Vec<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub developers: Vec<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub publishers: Vec<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub platforms: Vec<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub series: Vec<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub links: Vec<GameLink>,
     // Image hashes (content-addressed)
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -136,6 +172,8 @@ pub struct Game {
     pub icon_hash: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub background_hash: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hltb: Option<HltbInfo>,
     // Per-client (only set in context)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub is_installed: Option<bool>,
@@ -144,6 +182,19 @@ pub struct Game {
     pub created_at: Option<String>,
     #[serde(alias = "modified", skip_serializing_if = "Option::is_none")]
     pub updated_at: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct HltbInfo {
+    #[serde(default)]
+    pub main_story: i64,
+    #[serde(default)]
+    pub main_extra: i64,
+    #[serde(default)]
+    pub completionist: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -295,6 +346,7 @@ pub struct GamesQuery {
     pub installed_on: Option<String>,
     pub include_hidden: Option<bool>,
     pub played: Option<bool>,
+    pub hltb: Option<String>,
     pub limit: Option<i64>,
     pub offset: Option<i64>,
     pub sort: Option<String>,
@@ -337,7 +389,8 @@ mod tests {
             "criticScore": null,
             "isInstalled": false
         }"#;
-        let game: Game = serde_json::from_str(json).expect("Should deserialize game with null fields");
+        let game: Game =
+            serde_json::from_str(json).expect("Should deserialize game with null fields");
         assert_eq!(game.name, "Test Game");
         assert_eq!(game.source, Some("Steam".into()));
         assert_eq!(game.game_id, Some("12345".into()));
@@ -359,7 +412,8 @@ mod tests {
             "completionStatus": "Abandoned"
         }"#;
 
-        let game: Game = serde_json::from_str(json).expect("Should deserialize Playnite modified timestamp");
+        let game: Game =
+            serde_json::from_str(json).expect("Should deserialize Playnite modified timestamp");
 
         assert_eq!(game.updated_at, Some("2026-06-28T10:20:30Z".into()));
         assert_eq!(game.completion_status, Some("Abandoned".into()));
@@ -387,14 +441,23 @@ mod tests {
         }"#;
         let game: Game = serde_json::from_str(json).expect("Should deserialize game with links");
         assert_eq!(game.links.len(), 1);
-        assert_eq!(game.links[0].url, "https://store.steampowered.com/app/12345");
+        assert_eq!(
+            game.links[0].url,
+            "https://store.steampowered.com/app/12345"
+        );
     }
 
     #[test]
     fn test_canonical_key() {
         use crate::db::games::canonical_key;
-        assert_eq!(canonical_key(Some("Steam"), Some("292030")), Some("steam:292030".into()));
-        assert_eq!(canonical_key(Some("GOG"), Some("1234")), Some("gog:1234".into()));
+        assert_eq!(
+            canonical_key(Some("Steam"), Some("292030")),
+            Some("steam:292030".into())
+        );
+        assert_eq!(
+            canonical_key(Some("GOG"), Some("1234")),
+            Some("gog:1234".into())
+        );
         assert_eq!(canonical_key(None, Some("292030")), None);
         assert_eq!(canonical_key(Some("Steam"), None), None);
         assert_eq!(canonical_key(Some(""), Some("292030")), None);

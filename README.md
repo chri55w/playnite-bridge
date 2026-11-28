@@ -175,6 +175,8 @@ with a confirmed Steam match.
 
 ## Additions in this fork
 
+The dashboard can show cached HowLongToBeat times and filter the Library by main-story length. Install the HowLongToBeat Playnite extension and download its game data first; Playnite Bridge reads that local cache and does not scrape HowLongToBeat directly.
+
 - **Headless Linux backend** — runs the sync server without the Windows tray UI.
 - **Docker deployment** — Compose configuration with persistent SQLite and artwork storage.
 - **Reliable large-library pulls** — cursor pagination handles games updated in the same second.

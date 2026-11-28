@@ -5,17 +5,20 @@ const MIGRATION_002: &str = include_str!("../../migrations/002_sync_v2.sql");
 const MIGRATION_003: &str = include_str!("../../migrations/003_client_status.sql");
 const MIGRATION_004: &str = include_str!("../../migrations/004_image_hashes.sql");
 const MIGRATION_005: &str = include_str!("../../migrations/005_wishlist.sql");
+const MIGRATION_006: &str = include_str!("../../migrations/006_hltb.sql");
 
 pub fn run(db: &Db) -> Result<(), rusqlite::Error> {
     let conn = db.lock().unwrap();
 
-    conn.execute_batch("
+    conn.execute_batch(
+        "
         CREATE TABLE IF NOT EXISTS _migrations (
             id      INTEGER PRIMARY KEY,
             name    TEXT NOT NULL,
             applied TEXT NOT NULL DEFAULT (datetime('now'))
         );
-    ")?;
+    ",
+    )?;
 
     let migrations: &[(i64, &str, &str)] = &[
         (1, "001_initial", MIGRATION_001),
@@ -23,6 +26,7 @@ pub fn run(db: &Db) -> Result<(), rusqlite::Error> {
         (3, "003_client_status", MIGRATION_003),
         (4, "004_image_hashes", MIGRATION_004),
         (5, "005_wishlist", MIGRATION_005),
+        (6, "006_hltb", MIGRATION_006),
     ];
 
     for (id, name, sql) in migrations {

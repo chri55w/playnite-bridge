@@ -9,6 +9,12 @@ namespace PlayniteBridge.Services
 
     internal class GameSerializationService
     {
+        private readonly HowLongToBeatIntegrationService _howLongToBeat;
+
+        public GameSerializationService(HowLongToBeatIntegrationService howLongToBeat = null)
+        {
+            _howLongToBeat = howLongToBeat;
+        }
         public object SerializeCompact(Game g)
         {
             return new
@@ -116,6 +122,7 @@ namespace PlayniteBridge.Services
                 coverHash = ComputeFileHash(db, g.CoverImage),
                 iconHash = ComputeFileHash(db, g.Icon),
                 backgroundHash = ComputeFileHash(db, g.BackgroundImage),
+                hltb = _howLongToBeat?.Get(g.Id),
             };
         }
 

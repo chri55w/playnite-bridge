@@ -184,6 +184,14 @@
                         <option value="true">Played</option>
                         <option value="false">Unplayed</option>
                     </select>
+                    <select id="game-hltb-filter" class="select-field">
+                        <option value="">Any length</option>
+                        <option value="known">Has time to beat</option>
+                        <option value="short">Under 5 hours</option>
+                        <option value="medium">5–15 hours</option>
+                        <option value="long">15–40 hours</option>
+                        <option value="epic">40+ hours</option>
+                    </select>
                     <select id="game-sort" class="select-field">
                         <option value="name">Name</option>
                         <option value="playtime">Playtime</option>
@@ -338,6 +346,6 @@
 
     <div id="toast" class="toast"></div>
 
-    <script src="app.js?v=1.5.3-headless.13"></script>
+    <script src="app.js?v=1.5.3-headless.14"></script>
 </body>
 </html>

@@ -367,6 +367,7 @@ function renderGameDetail(g, container) {
     ];
     const links = [
         ...(g.links || []),
+        { name: 'HowLongToBeat', url: g.hltb?.url },
         { name: 'IGDB', url: g.igdbUrl },
         { name: 'Steam', url: g.steamUrl },
         { name: 'IsThereAnyDeal', url: g.dealUrl },
@@ -375,8 +376,14 @@ function renderGameDetail(g, container) {
         catch (_) { return false; }
     });
     const playtime = g.playtime == null ? '' : `<div><dt>Playtime</dt><dd>${formatHours(g.playtime)}</dd></div>`;
+    const hltb = g.hltb;
+    const hltbFields = hltb ? [
+        ['HowLongToBeat · Main story', hltb.mainStory ? formatHours(hltb.mainStory) : '—'],
+        ['HowLongToBeat · Main + extras', hltb.mainExtra ? formatHours(hltb.mainExtra) : '—'],
+        ['HowLongToBeat · Completionist', hltb.completionist ? formatHours(hltb.completionist) : '—'],
+    ] : [];
     container.innerHTML = `<div class="game-detail-layout"><div class="game-detail-cover">${gameCover(g)}</div><div class="game-detail-content">
-        <h2>${esc(g.name)}</h2><dl class="game-detail-fields">${playtime}${fields.filter(([, value]) => value).map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
+        <h2>${esc(g.name)}</h2><dl class="game-detail-fields">${playtime}${fields.concat(hltbFields).filter(([, value]) => value).map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
         ${g.description ? `<h3>Description</h3><div class="game-detail-text">${esc(g.description)}</div>` : ''}
         ${g.notes ? `<h3>Notes</h3><div class="game-detail-text">${esc(g.notes)}</div>` : ''}
         ${links.length ? `<h3>Links</h3><ul>${links.map(link => `<li><a href="${escAttribute(link.url)}" target="_blank" rel="noopener noreferrer">${esc(link.name || link.url)}</a></li>`).join('')}</ul>` : ''}
@@ -522,11 +529,13 @@ function gamesQuery(limit, offset) {
     const genre = document.getElementById('game-genre-filter').value;
     const tag = document.getElementById('game-tag-filter').value;
     const played = document.getElementById('game-played-filter').value;
+    const hltb = document.getElementById('game-hltb-filter').value;
     if (search) params.set('q', search);
     if (source) params.set('source', source);
     if (genre) params.set('genre', genre);
     if (tag) params.set('tag', tag);
     if (played) params.set('played', played);
+    if (hltb) params.set('hltb', hltb);
     params.set('include_hidden', document.getElementById('game-show-hidden').checked ? 'true' : 'false');
     return params;
 }
@@ -678,6 +687,7 @@ document.getElementById('game-source-filter')?.addEventListener('change', () => 
 document.getElementById('game-genre-filter')?.addEventListener('change', () => loadGames(true));
 document.getElementById('game-tag-filter')?.addEventListener('change', () => loadGames(true));
 document.getElementById('game-played-filter')?.addEventListener('change', () => loadGames(true));
+document.getElementById('game-hltb-filter')?.addEventListener('change', () => loadGames(true));
 document.getElementById('game-show-hidden')?.addEventListener('change', () => loadGames(true));
 document.getElementById('game-sort')?.addEventListener('change', () => loadGames(true));
 document.getElementById('cover-size')?.addEventListener('input', (event) => setCoverSize(event.target.value));

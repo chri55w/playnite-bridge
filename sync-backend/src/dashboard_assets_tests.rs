@@ -12,7 +12,9 @@ fn css_rule(selector: &str) -> &str {
 #[test]
 fn cover_size_control_is_shipped_with_the_library_toolbar() {
     assert!(DASHBOARD_HTML.contains("id=\"cover-size-control\""));
-    assert!(DASHBOARD_HTML.contains("id=\"cover-size\" type=\"range\" min=\"110\" max=\"260\" step=\"10\" value=\"150\""));
+    assert!(DASHBOARD_HTML.contains(
+        "id=\"cover-size\" type=\"range\" min=\"110\" max=\"260\" step=\"10\" value=\"150\""
+    ));
     assert!(DASHBOARD_HTML.contains("id=\"cover-size-value\""));
 }
 
@@ -47,15 +49,24 @@ fn library_loads_additional_pages_when_the_initial_page_cannot_scroll() {
     assert!(DASHBOARD_JS.contains("if (container.clientHeight === 0) return;"));
     assert!(DASHBOARD_JS.contains("container.scrollHeight <= container.clientHeight + 100"));
     assert!(DASHBOARD_JS.contains("requestAnimationFrame(() => loadGames(false))"));
-    assert!(DASHBOARD_JS.contains("window.addEventListener('resize', loadMoreGamesIfViewportHasSpace)"));
+    assert!(
+        DASHBOARD_JS.contains("window.addEventListener('resize', loadMoreGamesIfViewportHasSpace)")
+    );
 }
 
 #[test]
 fn library_ships_the_requested_filter_controls() {
-    for control in ["game-genre-filter", "game-tag-filter", "game-played-filter", "game-show-hidden"] {
+    for control in [
+        "game-genre-filter",
+        "game-tag-filter",
+        "game-played-filter",
+        "game-hltb-filter",
+        "game-show-hidden",
+    ] {
         assert!(DASHBOARD_HTML.contains(control), "missing {control}");
     }
     assert!(DASHBOARD_JS.contains("params.set('include_hidden'"));
     assert!(DASHBOARD_JS.contains("params.set('played', played)"));
+    assert!(DASHBOARD_JS.contains("params.set('hltb', hltb)"));
     assert!(DASHBOARD_JS.contains("api('/games/filters')"));
 }
