@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Playnite Sync</title>
     <link rel="icon" href="favicon.png" type="image/png">
-    <link rel="stylesheet" href="style.css?v=1.5.3-headless.11">
+    <link rel="stylesheet" href="style.css?v=1.5.3-headless.13">
 </head>
 <body>
     <!-- Status bar -->
@@ -29,6 +29,10 @@
                 <button class="nav-item" data-page="games">
                     <svg viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a6 6 0 00-6 6v3.586l-.707.707A1 1 0 004 14h12a1 1 0 00.707-1.707L16 11.586V8a6 6 0 00-6-6zm0 16a3 3 0 01-3-3h6a3 3 0 01-3 3z"/></svg>
                     Library
+                </button>
+                <button class="nav-item" data-page="wishlist" aria-label="Wishlist">
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 3h10v14l-5-3-5 3z"/></svg>
+                    Wishlist
                 </button>
                 <button class="nav-item" data-page="sync-log">
                     <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clip-rule="evenodd"/></svg>
@@ -226,6 +230,23 @@
                 </div>
             </section>
 
+            <section id="page-wishlist" class="page">
+                <div class="page-header"><h1>Wishlist</h1></div>
+                <form id="wishlist-import" class="wishlist-form">
+                    <label for="wishlist-url">IGDB or Steam game link</label>
+                    <div class="wishlist-input-row">
+                        <input id="wishlist-url" type="url" required maxlength="2048" placeholder="https://www.igdb.com/games/…">
+                        <button id="wishlist-preview-button" class="btn-toolbar" type="submit">Preview</button>
+                    </div>
+                </form>
+                <p id="wishlist-status" class="wishlist-status" role="status"></p>
+                <div id="wishlist-preview" class="wishlist-preview" hidden>
+                    <div id="wishlist-preview-game"></div>
+                    <button id="wishlist-save" class="btn-toolbar" type="button">Add to wishlist</button>
+                </div>
+                <ul id="wishlist-games" class="wishlist-games"></ul>
+            </section>
+
             <section id="page-game-detail" class="page">
                 <div class="page-header">
                     <button id="game-detail-back" class="btn-toolbar" type="button">← Library</button>
@@ -317,6 +338,6 @@
 
     <div id="toast" class="toast"></div>
 
-    <script src="app.js?v=1.5.3-headless.12"></script>
+    <script src="app.js?v=1.5.3-headless.13"></script>
 </body>
 </html>

@@ -4,6 +4,7 @@ pub mod games;
 pub mod images;
 pub mod sync;
 pub mod dashboard;
+pub mod wishlist;
 
 use axum::{Router, middleware};
 use std::path::PathBuf;
@@ -19,6 +20,7 @@ pub struct AppState {
     pub registration_code: String,
     pub network: NetworkInfo,
     pub data_dir: PathBuf,
+    pub wishlist_catalog: wishlist::Catalog,
 }
 
 pub fn router(state: AppState, static_dir: Option<&str>) -> Router {
@@ -42,7 +44,8 @@ pub fn router(state: AppState, static_dir: Option<&str>) -> Router {
     let mut app = Router::new()
         .nest("/api", protected)
         .nest("/api", public)
-        .layer(CorsLayer::permissive());
+        .layer(CorsLayer::permissive())
+        .nest("/api/wishlist", wishlist::routes().with_state(state));
 
     if let Some(dir) = static_dir {
         if std::path::Path::new(dir).exists() {

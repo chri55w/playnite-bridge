@@ -92,6 +92,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         registration_code,
         network,
         data_dir,
+        wishlist_catalog: api::wishlist::Catalog::new(cfg.wishlist)?,
     };
 
     // Determine static files directory

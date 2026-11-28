@@ -10,6 +10,20 @@ pub struct Config {
     pub discovery: DiscoveryConfig,
     #[serde(default)]
     pub sync: SyncConfig,
+    pub wishlist: Option<WishlistConfig>,
+}
+
+#[derive(Deserialize, Clone)]
+pub struct WishlistConfig {
+    pub igdb_client_id: String,
+    pub igdb_client_secret: String,
+    pub itad_api_key: Option<String>,
+}
+
+impl std::fmt::Debug for WishlistConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WishlistConfig").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Deserialize, Clone)]
@@ -77,6 +91,7 @@ impl Config {
             database: DatabaseConfig { path: default_db_path() },
             discovery: DiscoveryConfig::default(),
             sync: SyncConfig::default(),
+            wishlist: None,
         }
     }
 

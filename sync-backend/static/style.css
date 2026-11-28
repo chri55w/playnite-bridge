@@ -533,6 +533,26 @@ body {
 .game-detail-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .game-detail-content ul { padding-left: 18px; }
 .game-detail-content a { color: var(--cyan); overflow-wrap: anywhere; }
+.wishlist-form, .wishlist-preview, .wishlist-games { max-width: 720px; }
+.wishlist-input-row { display: flex; gap: 8px; margin-top: 6px; }
+.wishlist-input-row input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 10px;
+    color: var(--text-bright);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font: inherit;
+}
+.wishlist-status { margin: 12px 0; }
+.wishlist-status:empty { display: none; }
+.wishlist-preview { padding: 12px; margin: 0 0 16px; background: var(--surface); border-radius: var(--radius); }
+.wishlist-preview .game-detail-cover { width: 72px; }
+.wishlist-preview .btn-toolbar { margin-top: 12px; }
+.wishlist-games { list-style: none; }
+.wishlist-games li { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.wishlist-game-title { text-align: left; flex: 1; }
 @media (max-width: 600px) { .game-detail-layout { flex-direction: column; } .game-detail-cover { width: 140px; } }
 
 .game-cover {

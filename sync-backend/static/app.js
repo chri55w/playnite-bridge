@@ -7,7 +7,11 @@ async function api(path, opts = {}) {
         ...opts,
         headers: { 'Content-Type': 'application/json', ...opts.headers },
     });
-    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+    if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error || `${res.status} ${res.statusText}`);
+    }
+    if (res.status === 204) return;
     return res.json();
 }
 
@@ -17,6 +21,7 @@ document.querySelectorAll('.nav-item').forEach(btn => {
     btn.addEventListener('click', () => {
         document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
         document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        detailRequest++;
         btn.classList.add('active');
         const page = btn.dataset.page;
         document.getElementById(`page-${page}`).classList.add('active');
@@ -24,6 +29,7 @@ document.querySelectorAll('.nav-item').forEach(btn => {
         const loaders = {
             overview: loadOverview,
             games: loadGames,
+            wishlist: loadWishlist,
             'sync-log': loadSyncLog,
             settings: loadSettings,
         };
@@ -305,8 +311,9 @@ function setCoverSize(value, persist = true) {
 }
 
 function gameCover(g) {
-    const image = g.coverHash
-        ? `<img src="${BASE}/images/${encodeURIComponent(g.coverHash)}" alt="" loading="lazy" onerror="this.parentElement.classList.add('game-cover-missing');this.remove()">`
+    const url = g.coverHash ? `${BASE}/images/${encodeURIComponent(g.coverHash)}` : g.coverUrl;
+    const image = url
+        ? `<img src="${escAttribute(url)}" alt="" loading="lazy" onerror="this.parentElement.classList.add('game-cover-missing');this.remove()">`
         : '';
     const initial = esc((g.name || '?').trim().charAt(0).toUpperCase());
     return `<div class="game-cover">${image}<span class="game-cover-placeholder">${initial}</span></div>`;
@@ -336,26 +343,55 @@ function gameListRow(g) {
 }
 
 let detailRequest = 0;
+let detailOrigin = 'games';
+
+function escAttribute(value) {
+    return esc(value).replaceAll('"', '&quot;');
+}
+
+function showDetailPage(origin) {
+    detailOrigin = origin;
+    document.getElementById(`page-${origin}`).classList.remove('active');
+    document.getElementById('page-game-detail').classList.add('active');
+    const back = document.getElementById('game-detail-back');
+    back.textContent = origin === 'wishlist' ? '← Wishlist' : '← Library';
+    back.focus();
+}
+
+function renderGameDetail(g, container) {
+    const fields = [
+        ['Source', g.source], ['Status', g.completionStatus],
+        ['Genres', (g.genres || []).join(', ')], ['Tags', (g.tags || []).join(', ')],
+        ['Platforms', (g.platforms || []).join(', ')], ['Developers', (g.developers || []).join(', ')],
+        ['Publishers', (g.publishers || []).join(', ')], ['Release date', g.releaseDate],
+    ];
+    const links = [
+        ...(g.links || []),
+        { name: 'IGDB', url: g.igdbUrl },
+        { name: 'Steam', url: g.steamUrl },
+        { name: 'IsThereAnyDeal', url: g.dealUrl },
+    ].filter(link => {
+        try { return ['http:', 'https:'].includes(new URL(link.url).protocol); }
+        catch (_) { return false; }
+    });
+    const playtime = g.playtime == null ? '' : `<div><dt>Playtime</dt><dd>${formatHours(g.playtime)}</dd></div>`;
+    container.innerHTML = `<div class="game-detail-layout"><div class="game-detail-cover">${gameCover(g)}</div><div class="game-detail-content">
+        <h2>${esc(g.name)}</h2><dl class="game-detail-fields">${playtime}${fields.filter(([, value]) => value).map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
+        ${g.description ? `<h3>Description</h3><div class="game-detail-text">${esc(g.description)}</div>` : ''}
+        ${g.notes ? `<h3>Notes</h3><div class="game-detail-text">${esc(g.notes)}</div>` : ''}
+        ${links.length ? `<h3>Links</h3><ul>${links.map(link => `<li><a href="${escAttribute(link.url)}" target="_blank" rel="noopener noreferrer">${esc(link.name || link.url)}</a></li>`).join('')}</ul>` : ''}
+        </div></div>`;
+}
+
 async function openGameDetail(id) {
     const request = ++detailRequest;
-    document.getElementById('page-games').classList.remove('active');
-    document.getElementById('page-game-detail').classList.add('active');
+    showDetailPage('games');
     const detail = document.getElementById('game-detail');
     detail.textContent = 'Loading game details…';
     try {
         const g = await api(`/games/${encodeURIComponent(id)}`);
         if (request !== detailRequest) return;
-        const fields = [ ['Source', g.source], ['Status', g.completionStatus], ['Playtime', formatHours(g.playtime)],
-            ['Genres', (g.genres || []).map(esc).join(', ')], ['Tags', (g.tags || []).map(esc).join(', ')],
-            ['Platforms', (g.platforms || []).map(esc).join(', ')], ['Developers', (g.developers || []).map(esc).join(', ')],
-            ['Publishers', (g.publishers || []).map(esc).join(', ')], ['Release date', g.releaseDate] ];
-        const links = (g.links || []).filter(link => { try { return ['http:', 'https:'].includes(new URL(link.url).protocol); } catch (_) { return false; } });
-        detail.innerHTML = `<div class="game-detail-layout"><div class="game-detail-cover">${gameCover(g)}</div><div class="game-detail-content">
-            <h2>${esc(g.name)}</h2><dl class="game-detail-fields">${fields.filter(([, value]) => value).map(([label, value]) => `<div><dt>${label}</dt><dd>${['Playtime', 'Genres', 'Tags', 'Platforms', 'Developers', 'Publishers'].includes(label) ? value : esc(value)}</dd></div>`).join('')}</dl>
-            ${g.description ? `<h3>Description</h3><div class="game-detail-text">${esc(g.description)}</div>` : ''}
-            ${g.notes ? `<h3>Notes</h3><div class="game-detail-text">${esc(g.notes)}</div>` : ''}
-            ${links.length ? `<h3>Links</h3><ul>${links.map(link => `<li><a href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">${esc(link.name || link.url)}</a></li>`).join('')}</ul>` : ''}
-            </div></div>`;
+        renderGameDetail(g, detail);
     } catch (e) {
         if (request === detailRequest) detail.textContent = 'Could not load game details. Please try again.';
     }
@@ -372,7 +408,107 @@ document.getElementById('games-scroll-container').addEventListener('keydown', ev
 document.getElementById('game-detail-back').addEventListener('click', () => {
     detailRequest++;
     document.getElementById('page-game-detail').classList.remove('active');
-    document.getElementById('page-games').classList.add('active');
+    document.getElementById(`page-${detailOrigin}`).classList.add('active');
+});
+
+const wishlistUrl = document.getElementById('wishlist-url');
+const wishlistStatus = document.getElementById('wishlist-status');
+const wishlistPreview = document.getElementById('wishlist-preview');
+const wishlistSave = document.getElementById('wishlist-save');
+let pendingWishlistGame = null;
+
+async function loadWishlist() {
+    const list = document.getElementById('wishlist-games');
+    try {
+        const games = await api('/wishlist');
+        list.replaceChildren();
+        if (!games.length) {
+            const empty = document.createElement('li');
+            empty.textContent = 'Your wishlist is empty.';
+            list.append(empty);
+        }
+        for (const game of games) {
+            const row = document.createElement('li');
+            const open = document.createElement('button');
+            open.className = 'btn-toolbar wishlist-game-title';
+            open.textContent = game.name;
+            open.addEventListener('click', () => {
+                detailRequest++;
+                showDetailPage('wishlist');
+                renderGameDetail(game, document.getElementById('game-detail'));
+            });
+            const remove = document.createElement('button');
+            remove.className = 'btn-toolbar';
+            remove.textContent = 'Remove';
+            remove.setAttribute('aria-label', `Remove ${game.name} from wishlist`);
+            remove.addEventListener('click', async () => {
+                remove.disabled = true;
+                try {
+                    await api(`/wishlist/${game.id}`, { method: 'DELETE' });
+                    wishlistStatus.textContent = `Removed ${game.name}.`;
+                    await loadWishlist();
+                } catch (error) {
+                    wishlistStatus.textContent = error.message;
+                    remove.disabled = false;
+                }
+            });
+            row.append(open, remove);
+            list.append(row);
+        }
+    } catch (error) {
+        wishlistStatus.textContent = `Could not load the wishlist. ${error.message}`;
+    }
+}
+
+wishlistUrl.addEventListener('input', () => {
+    pendingWishlistGame = null;
+    wishlistPreview.hidden = true;
+    wishlistStatus.textContent = '';
+});
+
+document.getElementById('wishlist-import').addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = document.getElementById('wishlist-preview-button');
+    if (button.disabled) return;
+    const url = wishlistUrl.value.trim();
+    button.disabled = true;
+    wishlistPreview.hidden = true;
+    pendingWishlistGame = null;
+    wishlistStatus.textContent = 'Looking up game…';
+    try {
+        const game = await api('/wishlist/preview', { method: 'POST', body: JSON.stringify({ url }) });
+        if (url !== wishlistUrl.value.trim()) return;
+        pendingWishlistGame = { url, expectedId: game.id };
+        renderGameDetail(game, document.getElementById('wishlist-preview-game'));
+        wishlistPreview.hidden = false;
+        wishlistStatus.textContent = '';
+    } catch (error) {
+        if (url === wishlistUrl.value.trim()) wishlistStatus.textContent = error.message;
+    } finally {
+        button.disabled = false;
+    }
+});
+
+wishlistSave.addEventListener('click', async () => {
+    if (!pendingWishlistGame || wishlistSave.disabled) return;
+    wishlistSave.disabled = true;
+    wishlistUrl.disabled = true;
+    const previewButton = document.getElementById('wishlist-preview-button');
+    previewButton.disabled = true;
+    try {
+        await api('/wishlist', { method: 'POST', body: JSON.stringify(pendingWishlistGame) });
+        pendingWishlistGame = null;
+        wishlistPreview.hidden = true;
+        wishlistUrl.value = '';
+        wishlistStatus.textContent = 'Saved to wishlist.';
+        await loadWishlist();
+    } catch (error) {
+        wishlistStatus.textContent = error.message;
+    } finally {
+        wishlistSave.disabled = false;
+        wishlistUrl.disabled = false;
+        previewButton.disabled = false;
+    }
 });
 
 function gamesQuery(limit, offset) {
