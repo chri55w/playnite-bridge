@@ -281,6 +281,55 @@ body {
 .page { display: none; }
 .page.active { display: block; animation: page-in 0.15s ease; }
 
+/* The sync log is a primary workspace, so it uses the full content height. */
+#page-sync-log {
+    min-height: 100%;
+}
+
+#page-sync-log.active {
+    display: flex;
+    flex-direction: column;
+}
+
+#page-sync-log .card {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    margin-bottom: 0;
+}
+
+#page-sync-log .card-body.no-pad {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    overflow: auto;
+}
+
+/* Keep the Library's game grid in the remaining viewport space. */
+#page-games {
+    min-height: 100%;
+}
+
+#page-games.active {
+    display: flex;
+    flex-direction: column;
+}
+
+#page-games .card {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    margin-bottom: 0;
+}
+
+#page-games .library-scroll {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+}
+
 @keyframes page-in {
     from { opacity: 0; transform: translateY(4px); }
     to { opacity: 1; transform: translateY(0); }

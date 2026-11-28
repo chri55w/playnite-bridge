@@ -449,6 +449,15 @@ async function loadGames(reset = true) {
     } finally {
         gamesLoading = false;
         document.getElementById('games-loading').style.display = 'none';
+        loadMoreGamesIfViewportHasSpace();
+    }
+}
+
+function loadMoreGamesIfViewportHasSpace() {
+    const container = document.getElementById('games-scroll-container');
+    if (container.clientHeight === 0) return;
+    if (!gamesAllLoaded && !gamesLoading && container.scrollHeight <= container.clientHeight + 100) {
+        requestAnimationFrame(() => loadGames(false));
     }
 }
 
@@ -459,6 +468,8 @@ document.getElementById('games-scroll-container')?.addEventListener('scroll', (e
         loadGames(false);
     }
 });
+
+window.addEventListener('resize', loadMoreGamesIfViewportHasSpace);
 
 // Debounced search
 let searchTimer;

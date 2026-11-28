@@ -2,6 +2,13 @@ const DASHBOARD_HTML: &str = include_str!("../static/index.html");
 const DASHBOARD_JS: &str = include_str!("../static/app.js");
 const DASHBOARD_CSS: &str = include_str!("../static/style.css");
 
+fn css_rule(selector: &str) -> &str {
+    DASHBOARD_CSS
+        .split_once(selector)
+        .and_then(|(_, rule)| rule.split_once('}').map(|(body, _)| body))
+        .expect("expected CSS rule to exist")
+}
+
 #[test]
 fn cover_size_control_is_shipped_with_the_library_toolbar() {
     assert!(DASHBOARD_HTML.contains("id=\"cover-size-control\""));
@@ -16,4 +23,29 @@ fn cover_size_preference_updates_the_cover_grid_only() {
     assert!(DASHBOARD_JS.contains("style.setProperty('--cover-card-min-width', `${size}px`)"));
     assert!(DASHBOARD_JS.contains("cover-size-control').hidden = gamesView !== 'covers'"));
     assert!(DASHBOARD_CSS.contains("minmax(var(--cover-card-min-width, 150px), 1fr)"));
+}
+
+#[test]
+fn sync_log_uses_the_available_dashboard_height() {
+    assert!(css_rule("#page-sync-log.active {").contains("display: flex;"));
+    assert!(css_rule("#page-sync-log .card {").contains("flex: 1;"));
+    let log_body = css_rule("#page-sync-log .card-body.no-pad {");
+    assert!(log_body.contains("max-height: none;"));
+    assert!(log_body.contains("overflow: auto;"));
+}
+
+#[test]
+fn library_uses_the_available_dashboard_height() {
+    assert!(css_rule("#page-games.active {").contains("display: flex;"));
+    assert!(css_rule("#page-games .card {").contains("flex: 1;"));
+    assert!(css_rule("#page-games .library-scroll {").contains("max-height: none;"));
+}
+
+#[test]
+fn library_loads_additional_pages_when_the_initial_page_cannot_scroll() {
+    assert!(DASHBOARD_JS.contains("function loadMoreGamesIfViewportHasSpace()"));
+    assert!(DASHBOARD_JS.contains("if (container.clientHeight === 0) return;"));
+    assert!(DASHBOARD_JS.contains("container.scrollHeight <= container.clientHeight + 100"));
+    assert!(DASHBOARD_JS.contains("requestAnimationFrame(() => loadGames(false))"));
+    assert!(DASHBOARD_JS.contains("window.addEventListener('resize', loadMoreGamesIfViewportHasSpace)"));
 }
