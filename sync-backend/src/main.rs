@@ -5,6 +5,8 @@ mod error;
 mod models;
 mod db;
 mod api;
+#[cfg(test)]
+mod dashboard_assets_tests;
 #[cfg(feature = "gui")]
 mod tray;
 #[cfg(feature = "gui")]

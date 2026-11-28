@@ -286,6 +286,22 @@ let gamesTotalCount = 0;
 let gamesLoading = false;
 let gamesAllLoaded = false;
 let gamesView = localStorage.getItem('playnite-library-view') === 'list' ? 'list' : 'covers';
+const coverSizeDefault = 150;
+const coverSizeMin = 110;
+const coverSizeMax = 260;
+
+function getCoverSize() {
+    const stored = Number.parseInt(localStorage.getItem('playnite-cover-size'), 10);
+    return Number.isFinite(stored) ? Math.min(coverSizeMax, Math.max(coverSizeMin, stored)) : coverSizeDefault;
+}
+
+function setCoverSize(value, persist = true) {
+    const size = Math.min(coverSizeMax, Math.max(coverSizeMin, Number.parseInt(value, 10) || coverSizeDefault));
+    document.documentElement.style.setProperty('--cover-card-min-width', `${size}px`);
+    document.getElementById('cover-size').value = size;
+    document.getElementById('cover-size-value').textContent = `${size}px`;
+    if (persist) localStorage.setItem('playnite-cover-size', size);
+}
 
 function gameCover(g) {
     const image = g.coverHash
@@ -340,6 +356,7 @@ function setGamesView(view) {
     document.getElementById('games-view-list').classList.toggle('active', gamesView === 'list');
     document.getElementById('games-view-covers').setAttribute('aria-pressed', gamesView === 'covers');
     document.getElementById('games-view-list').setAttribute('aria-pressed', gamesView === 'list');
+    document.getElementById('cover-size-control').hidden = gamesView !== 'covers';
     loadGames(true);
 }
 
@@ -451,9 +468,11 @@ document.getElementById('game-search')?.addEventListener('input', () => {
 });
 document.getElementById('game-source-filter')?.addEventListener('change', () => loadGames(true));
 document.getElementById('game-sort')?.addEventListener('change', () => loadGames(true));
+document.getElementById('cover-size')?.addEventListener('input', (event) => setCoverSize(event.target.value));
 document.getElementById('games-view-covers')?.addEventListener('click', () => setGamesView('covers'));
 document.getElementById('games-view-list')?.addEventListener('click', () => setGamesView('list'));
 document.getElementById('games-download-csv')?.addEventListener('click', downloadGamesCsv);
+setCoverSize(getCoverSize(), false);
 setGamesView(gamesView);
 
 // ═══ Sync Log ═══

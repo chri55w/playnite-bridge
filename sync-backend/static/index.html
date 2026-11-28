@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Playnite Sync</title>
     <link rel="icon" href="favicon.png" type="image/png">
-    <link rel="stylesheet" href="style.css?v=1.5.3-headless.5">
+    <link rel="stylesheet" href="style.css?v=1.5.3-headless.6">
 </head>
 <body>
     <!-- Status bar -->
@@ -179,6 +179,11 @@
                         <option value="lastplayed">Last Played</option>
                         <option value="added">Added</option>
                     </select>
+                    <label id="cover-size-control" class="cover-size-control">
+                        <span>Cover size</span>
+                        <input id="cover-size" type="range" min="110" max="260" step="10" value="150" aria-label="Cover art size">
+                        <output id="cover-size-value" for="cover-size">150px</output>
+                    </label>
                     <div class="library-actions" role="group" aria-label="Library view">
                         <button id="games-view-covers" class="btn-toolbar" type="button">Covers</button>
                         <button id="games-view-list" class="btn-toolbar" type="button">List</button>
@@ -314,6 +319,6 @@
 
     <div id="toast" class="toast"></div>
 
-    <script src="app.js?v=1.5.3-headless.5"></script>
+    <script src="app.js?v=1.5.3-headless.6"></script>
 </body>
 </html>

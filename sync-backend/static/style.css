@@ -451,7 +451,7 @@ body {
 
 .game-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(var(--cover-card-min-width, 150px), 1fr));
     gap: 12px;
     padding: 16px;
 }
@@ -625,6 +625,34 @@ body {
     display: flex;
     flex-shrink: 0;
     gap: 4px;
+}
+
+.cover-size-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    flex-shrink: 0;
+    padding: 0 9px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text-dim);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.cover-size-control input {
+    width: 72px;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.cover-size-control output {
+    width: 34px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-align: right;
 }
 
 .btn-toolbar {
