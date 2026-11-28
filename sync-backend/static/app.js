@@ -293,6 +293,7 @@ let gamesLoading = false;
 let gamesAllLoaded = false;
 let gamesView = localStorage.getItem('playnite-library-view') === 'list' ? 'list' : 'covers';
 let gameFilterOptionsLoading = false;
+const savedViewsStorageKey = 'playnite-library-saved-views';
 const coverSizeDefault = 150;
 const coverSizeMin = 110;
 const coverSizeMax = 260;
@@ -579,6 +580,87 @@ function setGamesView(view) {
     loadGames(true);
 }
 
+function loadSavedViews() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(savedViewsStorageKey) || '[]');
+        return Array.isArray(saved) ? saved.filter(view => view && typeof view.name === 'string' && view.state) : [];
+    } catch (_) {
+        return [];
+    }
+}
+
+function saveSavedViews(views) {
+    localStorage.setItem(savedViewsStorageKey, JSON.stringify(views));
+}
+
+function currentLibraryViewState() {
+    return {
+        search: document.getElementById('game-search').value,
+        source: document.getElementById('game-source-filter').value,
+        genre: document.getElementById('game-genre-filter').value,
+        tag: document.getElementById('game-tag-filter').value,
+        played: document.getElementById('game-played-filter').value,
+        hltb: document.getElementById('game-hltb-filter').value,
+        showHidden: document.getElementById('game-show-hidden').checked,
+        sort: document.getElementById('game-sort').value,
+        display: gamesView,
+        coverSize: getCoverSize(),
+    };
+}
+
+function renderSavedViews(selectedName = '') {
+    const select = document.getElementById('game-saved-view');
+    select.innerHTML = '';
+    const placeholder = new Option('Saved views', '');
+    select.add(placeholder);
+    loadSavedViews().forEach(view => select.add(new Option(view.name, view.name)));
+    select.value = selectedName;
+    document.getElementById('games-delete-view').disabled = !select.value;
+}
+
+function saveCurrentLibraryView() {
+    const name = window.prompt('Name this library view:')?.trim();
+    if (!name) return;
+    const views = loadSavedViews();
+    const existing = views.findIndex(view => view.name.toLocaleLowerCase() === name.toLocaleLowerCase());
+    if (existing >= 0 && !window.confirm(`Replace the saved view “${views[existing].name}”?`)) return;
+    const view = { name: name.slice(0, 80), state: currentLibraryViewState() };
+    if (existing >= 0) views[existing] = view;
+    else views.push(view);
+    saveSavedViews(views);
+    renderSavedViews(view.name);
+    toast(`Saved view: ${view.name}`);
+}
+
+async function applySavedLibraryView() {
+    const select = document.getElementById('game-saved-view');
+    const view = loadSavedViews().find(item => item.name === select.value);
+    document.getElementById('games-delete-view').disabled = !view;
+    if (!view) return;
+    await loadGameFilterOptions();
+    const state = view.state;
+    document.getElementById('game-search').value = state.search || '';
+    document.getElementById('game-source-filter').value = state.source || '';
+    document.getElementById('game-genre-filter').value = state.genre || '';
+    document.getElementById('game-tag-filter').value = state.tag || '';
+    document.getElementById('game-played-filter').value = state.played || '';
+    document.getElementById('game-hltb-filter').value = state.hltb || '';
+    document.getElementById('game-show-hidden').checked = !!state.showHidden;
+    document.getElementById('game-sort').value = state.sort || 'name';
+    setCoverSize(state.coverSize || coverSizeDefault);
+    setGamesView(state.display);
+}
+
+function deleteSavedLibraryView() {
+    const select = document.getElementById('game-saved-view');
+    const views = loadSavedViews();
+    const view = views.find(item => item.name === select.value);
+    if (!view || !window.confirm(`Delete the saved view “${view.name}”?`)) return;
+    saveSavedViews(views.filter(item => item !== view));
+    renderSavedViews();
+    toast(`Deleted view: ${view.name}`);
+}
+
 function csvCell(value) {
     return `"${String(value ?? '').replaceAll('"', '""')}"`;
 }
@@ -694,7 +776,11 @@ document.getElementById('cover-size')?.addEventListener('input', (event) => setC
 document.getElementById('games-view-covers')?.addEventListener('click', () => setGamesView('covers'));
 document.getElementById('games-view-list')?.addEventListener('click', () => setGamesView('list'));
 document.getElementById('games-download-csv')?.addEventListener('click', downloadGamesCsv);
+document.getElementById('game-saved-view')?.addEventListener('change', applySavedLibraryView);
+document.getElementById('games-save-view')?.addEventListener('click', saveCurrentLibraryView);
+document.getElementById('games-delete-view')?.addEventListener('click', deleteSavedLibraryView);
 setCoverSize(getCoverSize(), false);
+renderSavedViews();
 setGamesView(gamesView);
 
 // ═══ Sync Log ═══

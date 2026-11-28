@@ -70,3 +70,14 @@ fn library_ships_the_requested_filter_controls() {
     assert!(DASHBOARD_JS.contains("params.set('hltb', hltb)"));
     assert!(DASHBOARD_JS.contains("api('/games/filters')"));
 }
+
+#[test]
+fn library_can_save_and_restore_named_views() {
+    assert!(DASHBOARD_HTML.contains("id=\"game-saved-view\""));
+    assert!(DASHBOARD_HTML.contains("id=\"games-save-view\""));
+    assert!(DASHBOARD_HTML.contains("id=\"games-delete-view\""));
+    assert!(DASHBOARD_JS.contains("playnite-library-saved-views"));
+    assert!(DASHBOARD_JS.contains("function currentLibraryViewState()"));
+    assert!(DASHBOARD_JS.contains("async function applySavedLibraryView()"));
+    assert!(DASHBOARD_JS.contains("function deleteSavedLibraryView()"));
+}

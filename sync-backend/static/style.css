@@ -711,6 +711,16 @@ body {
     gap: 4px;
 }
 
+.saved-views {
+    display: flex;
+    flex-shrink: 0;
+    gap: 4px;
+}
+
+.saved-views .select-field {
+    max-width: 150px;
+}
+
 .cover-size-control {
     display: inline-flex;
     align-items: center;

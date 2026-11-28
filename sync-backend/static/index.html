@@ -198,6 +198,13 @@
                         <option value="lastplayed">Last Played</option>
                         <option value="added">Added</option>
                     </select>
+                    <div class="saved-views" aria-label="Saved library views">
+                        <select id="game-saved-view" class="select-field" aria-label="Saved library view">
+                            <option value="">Saved views</option>
+                        </select>
+                        <button id="games-save-view" class="btn-toolbar" type="button">Save view</button>
+                        <button id="games-delete-view" class="btn-toolbar" type="button" disabled>Delete</button>
+                    </div>
                     <label class="library-filter-toggle">
                         <input id="game-show-hidden" type="checkbox">
                         <span>Show hidden</span>
@@ -346,6 +353,6 @@
 
     <div id="toast" class="toast"></div>
 
-    <script src="app.js?v=1.5.3-headless.14"></script>
+    <script src="app.js?v=1.5.3-headless.15"></script>
 </body>
 </html>
