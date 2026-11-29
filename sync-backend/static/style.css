@@ -593,6 +593,8 @@ body {
 .wishlist-preview { padding: 12px; margin: 0 0 16px; background: var(--surface); border-radius: var(--radius); }
 .wishlist-preview .game-detail-cover { width: 72px; }
 .wishlist-preview .btn-toolbar { margin-top: 12px; }
+.wishlist-preview-row { display: flex; align-items: center; gap: 12px; }
+.wishlist-preview-row strong { display: block; color: var(--text-bright); }
 .wishlist-games { list-style: none; display: grid; gap: 10px; }
 .wishlist-game {
     display: grid;

@@ -591,6 +591,22 @@ const wishlistPreview = document.getElementById('wishlist-preview');
 const wishlistSave = document.getElementById('wishlist-save');
 let pendingWishlistGame = null;
 
+function renderWishlistPreview(game) {
+    const target = document.getElementById('wishlist-preview-game');
+    target.replaceChildren();
+    const row = document.createElement('div');
+    row.className = 'wishlist-preview-row';
+    if (game.coverUrl) {
+        const cover = document.createElement('img');
+        cover.className = 'wishlist-game-cover'; cover.src = game.coverUrl; cover.alt = ''; row.append(cover);
+    }
+    const details = document.createElement('div');
+    const title = document.createElement('strong'); title.textContent = game.name;
+    const metadata = document.createElement('span'); metadata.className = 'wishlist-game-meta';
+    metadata.textContent = [game.releaseDate?.slice(0, 4), ...(game.genres || []).slice(0, 3)].filter(Boolean).join(' · ');
+    details.append(title, metadata); row.append(details); target.append(row);
+}
+
 function openWishlistDialog(mode) {
     document.getElementById('wishlist-import').hidden = false;
     document.getElementById('wishlist-dialog-title').textContent = mode === 'import' ? 'Import wishlist' : 'Add game';
@@ -807,7 +823,7 @@ document.getElementById('wishlist-import').addEventListener('submit', async even
         const game = await api('/wishlist/preview', { method: 'POST', body: JSON.stringify({ url }) });
         if (url !== wishlistUrl.value.trim()) return;
         pendingWishlistGame = { url, expectedId: game.id };
-        renderGameDetail(game, document.getElementById('wishlist-preview-game'));
+        renderWishlistPreview(game);
         wishlistPreview.hidden = false;
         wishlistDialogStatus.textContent = '';
     } catch (error) {
