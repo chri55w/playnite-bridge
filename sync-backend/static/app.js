@@ -599,14 +599,29 @@ document.getElementById('wishlist-dialog-close').addEventListener('click', () =>
 });
 document.getElementById('wishlist-steam-import').addEventListener('click', async () => {
     const button = document.getElementById('wishlist-steam-import');
+    const originalLabel = button.textContent;
     button.disabled = true;
+    button.textContent = 'Importing…';
+    wishlistDialogStatus.innerHTML = '<progress id="wishlist-import-progress" max="1" value="0"></progress><span id="wishlist-import-progress-label">Starting import…</span>';
     try {
-        const result = await api('/wishlist/import-steam', { method: 'POST', body: JSON.stringify({ url: wishlistUrl.value.trim() }) });
+        const started = await api('/wishlist/import-steam', { method: 'POST', body: JSON.stringify({ url: wishlistUrl.value.trim() }) });
+        let result;
+        do {
+            await new Promise(resolve => setTimeout(resolve, 400));
+            result = await api(`/wishlist/import-steam/${started.jobId}`);
+            const progress = document.getElementById('wishlist-import-progress');
+            progress.max = Math.max(result.total, 1); progress.value = result.processed;
+            document.getElementById('wishlist-import-progress-label').textContent = result.total ? `Imported ${result.imported}; processing ${result.processed} of ${result.total}.` : 'Finding games…';
+        } while (!result.complete);
+        if (result.error) throw new Error(result.error);
         wishlistStatus.textContent = `Imported ${result.imported} games${result.skipped ? `; skipped ${result.skipped}.` : '.'}`;
         document.getElementById('wishlist-import').hidden = true;
         await loadWishlist();
     } catch (error) { wishlistDialogStatus.textContent = error.message; }
-    finally { button.disabled = false; }
+    finally {
+        button.disabled = false;
+        button.textContent = originalLabel;
+    }
 });
 
 async function loadWishlist() {
@@ -1125,10 +1140,11 @@ async function loadSettings() {
         const shops = document.getElementById('wishlist-shops');
         shops.replaceChildren();
         const selected = new Set(settings.allowedShopIds);
+        const priority = new Map(settings.allowedShopIds.map((id, index) => [id, index]));
         const orderedShops = [...settings.shops].sort((left, right) => {
-            const leftPriority = selected.indexOf(left.id);
-            const rightPriority = selected.indexOf(right.id);
-            return (leftPriority < 0 ? Number.MAX_SAFE_INTEGER : leftPriority) - (rightPriority < 0 ? Number.MAX_SAFE_INTEGER : rightPriority);
+            const leftPriority = priority.get(left.id) ?? Number.MAX_SAFE_INTEGER;
+            const rightPriority = priority.get(right.id) ?? Number.MAX_SAFE_INTEGER;
+            return leftPriority - rightPriority;
         });
         const saveShopOrder = async () => {
             const allowedShopIds = [...shops.querySelectorAll('input:checked')].map(item => Number(item.value));

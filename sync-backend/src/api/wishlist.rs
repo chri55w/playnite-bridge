@@ -7,6 +7,7 @@ use axum::{
 use reqwest::{Client, Url};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::{
+    collections::HashMap,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -23,6 +24,8 @@ pub struct Catalog {
     client: Client,
     config: Option<Arc<WishlistConfig>>,
     token: Arc<Mutex<Option<(String, Instant)>>>,
+    igdb_last_request: Arc<Mutex<Option<Instant>>>,
+    import_jobs: Arc<Mutex<HashMap<uuid::Uuid, SteamWishlistImportProgress>>>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -266,6 +269,8 @@ impl Catalog {
                 .build()?,
             config: config.map(Arc::new),
             token: Arc::default(),
+            igdb_last_request: Arc::default(),
+            import_jobs: Arc::default(),
         })
     }
 
@@ -306,6 +311,17 @@ impl Catalog {
         query: String,
     ) -> AppResult<T> {
         let token = self.token(config).await?;
+        // IGDB permits four requests per second. Keep this shared across every
+        // catalog operation so bulk imports cannot silently lose later games.
+        let mut last_request = self.igdb_last_request.lock().await;
+        if let Some(last_request_at) = *last_request {
+            let delay = Duration::from_millis(300).saturating_sub(last_request_at.elapsed());
+            if !delay.is_zero() {
+                tokio::time::sleep(delay).await;
+            }
+        }
+        *last_request = Some(Instant::now());
+        drop(last_request);
         self.client
             .post(format!("https://api.igdb.com/v4/{endpoint}"))
             .header("Client-ID", &config.igdb_client_id)
@@ -612,12 +628,13 @@ struct SteamWishlistImport {
     url: String,
 }
 
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SteamWishlistImportProgress { total: usize, processed: usize, imported: usize, skipped: usize, complete: bool, error: Option<String> }
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct SteamWishlistImportResult {
-    imported: usize,
-    skipped: usize,
-}
+struct SteamWishlistImportStarted { job_id: uuid::Uuid }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -637,6 +654,7 @@ pub fn routes() -> Router<AppState> {
         .route("/", get(list).post(save))
         .route("/preview", post(preview))
         .route("/import-steam", post(import_steam_wishlist))
+        .route("/import-steam/{job_id}", get(steam_import_status))
         .route("/order", put(reorder))
         .route(
             "/settings",
@@ -732,13 +750,30 @@ async fn preview(
 async fn import_steam_wishlist(
     State(state): State<AppState>,
     Json(input): Json<SteamWishlistImport>,
-) -> AppResult<Json<SteamWishlistImportResult>> {
+) -> AppResult<Json<SteamWishlistImportStarted>> {
     let path = match parse_steam_wishlist(&input.url)? {
         SteamWishlistLink::Profiles(id) => format!("profiles/{id}"),
         SteamWishlistLink::Vanity(name) => format!("id/{name}"),
     };
-    let page = state
-        .wishlist_catalog
+    let job_id = uuid::Uuid::new_v4();
+    state.wishlist_catalog.import_jobs.lock().await.insert(job_id, SteamWishlistImportProgress { total: 0, processed: 0, imported: 0, skipped: 0, complete: false, error: None });
+    let catalog = state.wishlist_catalog.clone();
+    let db = state.db.clone();
+    tokio::spawn(async move {
+        if let Err(error) = run_steam_wishlist_import(&catalog, &db, &path, job_id).await {
+            if let Some(progress) = catalog.import_jobs.lock().await.get_mut(&job_id) { progress.complete = true; progress.error = Some(error.to_string()); }
+        }
+    });
+    Ok(Json(SteamWishlistImportStarted { job_id }))
+}
+
+async fn steam_import_status(State(state): State<AppState>, Path(job_id): Path<uuid::Uuid>) -> AppResult<Json<SteamWishlistImportProgress>> {
+    state.wishlist_catalog.import_jobs.lock().await.get(&job_id).cloned().map(Json)
+        .ok_or_else(|| AppError::NotFound("Steam wishlist import was not found.".into()))
+}
+
+async fn run_steam_wishlist_import(catalog: &Catalog, db: &crate::db::Db, path: &str, job_id: uuid::Uuid) -> AppResult<()> {
+    let page = catalog
         .client
         .get(format!("https://store.steampowered.com/wishlist/{path}/"))
         .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36")
@@ -763,22 +798,20 @@ async fn import_steam_wishlist(
             "Steam wishlist imports are limited to 250 games at a time.".into(),
         ));
     }
-    let mut imported = 0;
-    let mut skipped = 0;
+    if let Some(progress) = catalog.import_jobs.lock().await.get_mut(&job_id) { progress.total = app_ids.len(); }
+    let mut imported = 0; let mut skipped = 0;
     for app_id in app_ids {
-        match state
-            .wishlist_catalog
-            .resolve(GameLink::Steam(app_id))
-            .await
-        {
+        match catalog.resolve(GameLink::Steam(app_id)).await {
             Ok(game) => {
-                persist(&state.db, &game)?;
+                persist(db, &game)?;
                 imported += 1;
             }
             Err(_) => skipped += 1,
         }
+        if let Some(progress) = catalog.import_jobs.lock().await.get_mut(&job_id) { progress.processed += 1; progress.imported = imported; progress.skipped = skipped; }
     }
-    Ok(Json(SteamWishlistImportResult { imported, skipped }))
+    if let Some(progress) = catalog.import_jobs.lock().await.get_mut(&job_id) { progress.complete = true; }
+    Ok(())
 }
 
 async fn save(State(state): State<AppState>, Json(input): Json<Save>) -> AppResult<StatusCode> {
@@ -889,6 +922,12 @@ mod tests {
         );
         assert_eq!(steam_app_id(Some("https://example.com/app/620/")), None);
         assert_eq!(steam_app_id(Some("not a url")), None);
+    }
+
+    #[test]
+    fn catalog_initializes_a_shared_igdb_request_limiter() {
+        let catalog = Catalog::new(None).unwrap();
+        assert!(catalog.igdb_last_request.try_lock().unwrap().is_none());
     }
 
     #[test]

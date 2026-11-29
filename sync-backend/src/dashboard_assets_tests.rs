@@ -121,6 +121,7 @@ fn wishlist_ships_import_ordering_and_multiple_store_prices() {
     assert!(DASHBOARD_HTML.contains("id=\"wishlist-add-button\""));
     assert!(DASHBOARD_HTML.contains("id=\"wishlist-steam-import\""));
     assert!(DASHBOARD_JS.contains("/wishlist/import-steam"));
+    assert!(DASHBOARD_JS.contains("wishlist-import-progress"));
     assert!(DASHBOARD_JS.contains("/wishlist/order"));
     assert!(DASHBOARD_JS.contains("game.storePrices.slice(0, 3)"));
     assert!(DASHBOARD_JS.contains("function storeIconUrl(shop)"));
@@ -131,6 +132,7 @@ fn wishlist_ships_import_ordering_and_multiple_store_prices() {
     assert!(DASHBOARD_HTML.contains("Stores and price priority"));
     assert!(DASHBOARD_JS.contains("their order sets price priority"));
     assert!(DASHBOARD_JS.contains("Set store filters and priority now"));
+    assert!(DASHBOARD_JS.contains("const priority = new Map(settings.allowedShopIds"));
     assert!(DASHBOARD_CSS.contains(".wishlist-dialog-card {"));
 }
 

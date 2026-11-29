@@ -584,6 +584,7 @@ body {
 }
 .wishlist-status { margin: 12px 0; }
 .wishlist-status:empty { display: none; }
+#wishlist-import-progress { width: 180px; height: 8px; margin-right: 8px; vertical-align: middle; accent-color: var(--accent); }
 .wishlist-preview { padding: 12px; margin: 0 0 16px; background: var(--surface); border-radius: var(--radius); }
 .wishlist-preview .game-detail-cover { width: 72px; }
 .wishlist-preview .btn-toolbar { margin-top: 12px; }
