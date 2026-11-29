@@ -252,13 +252,17 @@
             </section>
 
             <section id="page-wishlist" class="page">
-                <div class="page-header"><h1>Wishlist</h1></div>
-                <form id="wishlist-import" class="wishlist-form">
+                <div class="page-header"><h1>Wishlist</h1><button id="wishlist-add-button" class="btn-toolbar" type="button">Add game</button></div>
+                <form id="wishlist-import" class="wishlist-form wishlist-dialog-card" hidden>
+                    <button id="wishlist-dialog-close" class="btn-icon wishlist-dialog-close" type="button" aria-label="Close">×</button>
+                    <h2>Add games</h2>
                     <label for="wishlist-url">IGDB or Steam game link</label>
                     <div class="wishlist-input-row">
                         <input id="wishlist-url" type="url" required maxlength="2048" placeholder="https://www.igdb.com/games/…">
                         <button id="wishlist-preview-button" class="btn-toolbar" type="submit">Preview</button>
                     </div>
+                    <p class="wishlist-import-help">Paste a public Steam wishlist link to import its games.</p>
+                    <button id="wishlist-steam-import" class="btn-ghost" type="button">Import Steam wishlist</button>
                 </form>
                 <p id="wishlist-status" class="wishlist-status" role="status"></p>
                 <div id="wishlist-preview" class="wishlist-preview" hidden>
@@ -373,6 +377,6 @@
 
     <div id="toast" class="toast"></div>
 
-    <script src="app.js?v=1.5.3-headless.21"></script>
+    <script src="app.js?v=1.5.3-headless.22"></script>
 </body>
 </html>

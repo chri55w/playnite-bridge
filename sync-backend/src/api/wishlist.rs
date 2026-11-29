@@ -1,7 +1,7 @@
 use axum::{
     extract::{Path, State},
     http::StatusCode,
-    routing::{delete, get, post},
+    routing::{delete, get, post, put},
     Json, Router,
 };
 use reqwest::{Client, Url};
@@ -29,6 +29,11 @@ pub struct Catalog {
 enum GameLink {
     Igdb(String),
     Steam(u32),
+}
+
+enum SteamWishlistLink {
+    Profiles(String),
+    Vanity(String),
 }
 
 fn parse_link(input: &str) -> AppResult<GameLink> {
@@ -61,6 +66,26 @@ fn valid_slug(slug: &str) -> bool {
     !slug.is_empty()
         && slug.len() <= 200
         && slug.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+}
+
+fn parse_steam_wishlist(input: &str) -> AppResult<SteamWishlistLink> {
+    let url = Url::parse(input.trim())
+        .map_err(|_| AppError::BadRequest("Paste a Steam wishlist link.".into()))?;
+    if url.scheme() != "https" || url.host_str() != Some("store.steampowered.com") {
+        return Err(AppError::BadRequest("Paste a Steam wishlist link.".into()));
+    }
+    let segments: Vec<_> = url.path().trim_end_matches('/').split('/').collect();
+    match segments.as_slice() {
+        ["", "wishlist", "profiles", id]
+            if id.bytes().all(|byte| byte.is_ascii_digit()) && !id.is_empty() =>
+        {
+            Ok(SteamWishlistLink::Profiles(id.to_string()))
+        }
+        ["", "wishlist", "id", name] if valid_slug(name) => {
+            Ok(SteamWishlistLink::Vanity(name.to_string()))
+        }
+        _ => Err(AppError::BadRequest("Paste a Steam wishlist link.".into())),
+    }
 }
 
 #[derive(Deserialize)]
@@ -126,6 +151,13 @@ struct DealOverviewResponse {
 struct DealOverview {
     id: String,
     current: Option<CurrentDeal>,
+    lowest: Option<CurrentDeal>,
+}
+
+#[derive(Deserialize)]
+struct DealPrices {
+    id: String,
+    deals: Vec<CurrentDeal>,
 }
 
 #[derive(Deserialize)]
@@ -134,7 +166,7 @@ struct CurrentDeal {
     price: DealAmount,
     regular: DealAmount,
     cut: u8,
-    url: String,
+    url: Option<String>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -149,7 +181,7 @@ struct DealAmount {
     currency: String,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct WishlistPrice {
     shop: String,
@@ -158,7 +190,7 @@ struct WishlistPrice {
     currency: String,
     regular_amount: f64,
     cut: u8,
-    url: String,
+    url: Option<String>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -199,6 +231,10 @@ struct WishlistGame {
     itad_id: Option<String>,
     #[serde(default)]
     current_price: Option<WishlistPrice>,
+    #[serde(default)]
+    store_prices: Vec<WishlistPrice>,
+    #[serde(default)]
+    lowest_price: Option<WishlistPrice>,
 }
 
 impl Catalog {
@@ -351,6 +387,8 @@ impl Catalog {
             deal_url: deal_game.as_ref().map(deal_url),
             itad_id: deal_game.map(|game| game.id),
             current_price: None,
+            store_prices: Vec::new(),
+            lowest_price: None,
         })
     }
 
@@ -393,6 +431,8 @@ impl Catalog {
     ) -> AppResult<()> {
         for game in games.iter_mut() {
             game.current_price = None;
+            game.store_prices.clear();
+            game.lowest_price = None;
         }
         let Some(config) = self.config.as_ref() else {
             return Ok(());
@@ -442,26 +482,75 @@ impl Catalog {
             .json()
             .await
             .map_err(|_| itad_error())?;
+        let mut request = self
+            .client
+            .post("https://api.isthereanydeal.com/games/prices/v3")
+            .header("ITAD-API-Key", key)
+            .query(&[
+                ("country", config.itad_country.as_str()),
+                ("capacity", "20"),
+            ]);
+        if !allowed_shop_ids.is_empty() {
+            let shops = allowed_shop_ids
+                .iter()
+                .map(i64::to_string)
+                .collect::<Vec<_>>()
+                .join(",");
+            request = request.query(&[("shops", shops)]);
+        }
+        let price_lists: Vec<DealPrices> = request
+            .json(&ids)
+            .send()
+            .await
+            .map_err(|_| itad_error())?
+            .error_for_status()
+            .map_err(|_| itad_error())?
+            .json()
+            .await
+            .map_err(|_| itad_error())?;
         for price in overview.prices {
-            let Some(current) = price.current else {
-                continue;
-            };
             if let Some(game) = games
                 .iter_mut()
                 .find(|game| game.itad_id.as_deref() == Some(&price.id))
             {
-                game.current_price = Some(WishlistPrice {
-                    shop: current.shop.name,
-                    shop_id: current.shop.id,
-                    amount: current.price.amount,
-                    currency: current.price.currency,
-                    regular_amount: current.regular.amount,
-                    cut: current.cut,
-                    url: current.url,
+                game.lowest_price = price.lowest.map(wishlist_price);
+                game.current_price = price.current.map(wishlist_price);
+            }
+        }
+        for prices in price_lists {
+            if let Some(game) = games
+                .iter_mut()
+                .find(|game| game.itad_id.as_deref() == Some(&prices.id))
+            {
+                let mut offers: Vec<_> = prices.deals.into_iter().map(wishlist_price).collect();
+                offers.sort_by_key(|offer| {
+                    allowed_shop_ids
+                        .iter()
+                        .position(|id| *id == offer.shop_id)
+                        .unwrap_or(usize::MAX)
                 });
+                if allowed_shop_ids.is_empty() {
+                    offers.sort_by(|left, right| left.amount.total_cmp(&right.amount));
+                }
+                game.store_prices = offers.into_iter().take(3).collect();
+                if game.current_price.is_none() {
+                    game.current_price = game.store_prices.first().cloned();
+                }
             }
         }
         Ok(())
+    }
+}
+
+fn wishlist_price(deal: CurrentDeal) -> WishlistPrice {
+    WishlistPrice {
+        shop: deal.shop.name,
+        shop_id: deal.shop.id,
+        amount: deal.price.amount,
+        currency: deal.price.currency,
+        regular_amount: deal.regular.amount,
+        cut: deal.cut,
+        url: deal.url,
     }
 }
 
@@ -499,16 +588,36 @@ struct Import {
 }
 
 #[derive(Deserialize)]
+struct SteamWishlistImport {
+    url: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SteamWishlistImportResult {
+    imported: usize,
+    skipped: usize,
+}
+
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Save {
     url: String,
     expected_id: u64,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Reorder {
+    ids: Vec<u64>,
+}
+
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/", get(list).post(save))
         .route("/preview", post(preview))
+        .route("/import-steam", post(import_steam_wishlist))
+        .route("/order", put(reorder))
         .route(
             "/settings",
             get(pricing_settings).put(update_pricing_settings),
@@ -520,7 +629,7 @@ async fn list(State(state): State<AppState>) -> AppResult<Json<Vec<WishlistGame>
     let rows = {
         let conn = state.db.lock().unwrap();
         let mut stmt =
-            conn.prepare("SELECT game_json FROM wishlist ORDER BY added_at DESC, igdb_id DESC")?;
+            conn.prepare("SELECT game_json FROM wishlist ORDER BY sort_order, igdb_id")?;
         let rows = stmt
             .query_map([], |row| row.get::<_, String>(0))?
             .collect::<Result<Vec<_>, _>>()?;
@@ -610,6 +719,74 @@ async fn preview(
     ))
 }
 
+async fn import_steam_wishlist(
+    State(state): State<AppState>,
+    Json(input): Json<SteamWishlistImport>,
+) -> AppResult<Json<SteamWishlistImportResult>> {
+    let path = match parse_steam_wishlist(&input.url)? {
+        SteamWishlistLink::Profiles(id) => format!("profiles/{id}"),
+        SteamWishlistLink::Vanity(name) => format!("id/{name}"),
+    };
+    let mut app_ids = Vec::new();
+    for page in 0..=5 {
+        let url = format!("https://store.steampowered.com/wishlist/{path}/wishlistdata/?p={page}");
+        let entries: serde_json::Value = state
+            .wishlist_catalog
+            .client
+            .get(url)
+            .send()
+            .await
+            .map_err(|_| {
+                AppError::BadRequest(
+                    "Steam wishlist could not be loaded. It must be public.".into(),
+                )
+            })?
+            .error_for_status()
+            .map_err(|_| {
+                AppError::BadRequest(
+                    "Steam wishlist could not be loaded. It must be public.".into(),
+                )
+            })?
+            .json()
+            .await
+            .map_err(|_| {
+                AppError::BadRequest(
+                    "Steam wishlist could not be loaded. It must be public.".into(),
+                )
+            })?;
+        let apps = entries.as_object().ok_or_else(|| {
+            AppError::BadRequest("Steam returned an unsupported wishlist response.".into())
+        })?;
+        app_ids.extend(apps.keys().filter_map(|id| id.parse::<u32>().ok()));
+        if apps.len() < 50 {
+            break;
+        }
+    }
+    app_ids.sort_unstable();
+    app_ids.dedup();
+    if app_ids.len() > 250 {
+        return Err(AppError::BadRequest(
+            "Steam wishlist imports are limited to 250 games at a time.".into(),
+        ));
+    }
+    let mut imported = 0;
+    let mut skipped = 0;
+    for app_id in app_ids {
+        match state
+            .wishlist_catalog
+            .resolve(GameLink::Steam(app_id))
+            .await
+        {
+            Ok(game) => {
+                persist(&state.db, &game)?;
+                imported += 1;
+            }
+            Err(_) => skipped += 1,
+        }
+    }
+    Ok(Json(SteamWishlistImportResult { imported, skipped }))
+}
+
 async fn save(State(state): State<AppState>, Json(input): Json<Save>) -> AppResult<StatusCode> {
     let game = state
         .wishlist_catalog
@@ -624,11 +801,47 @@ async fn save(State(state): State<AppState>, Json(input): Json<Save>) -> AppResu
     Ok(StatusCode::NO_CONTENT)
 }
 
+async fn reorder(
+    State(state): State<AppState>,
+    Json(input): Json<Reorder>,
+) -> AppResult<StatusCode> {
+    let mut ids = input.ids.clone();
+    ids.sort_unstable();
+    ids.dedup();
+    let expected: i64 =
+        state
+            .db
+            .lock()
+            .unwrap()
+            .query_row("SELECT COUNT(*) FROM wishlist", [], |row| row.get(0))?;
+    if ids.len() as i64 != expected {
+        return Err(AppError::BadRequest(
+            "Wishlist order must include every game exactly once.".into(),
+        ));
+    }
+    let mut conn = state.db.lock().unwrap();
+    let tx = conn.transaction()?;
+    for (position, id) in input.ids.iter().enumerate() {
+        if tx.execute(
+            "UPDATE wishlist SET sort_order = ?1 WHERE igdb_id = ?2",
+            rusqlite::params![position as i64, id],
+        )? != 1
+        {
+            return Err(AppError::BadRequest(
+                "Wishlist contains an unknown game.".into(),
+            ));
+        }
+    }
+    tx.commit()?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 fn persist(db: &crate::db::Db, game: &WishlistGame) -> AppResult<()> {
     let json = serde_json::to_string(game)
         .map_err(|_| AppError::Internal("Could not save the game.".into()))?;
     db.lock().unwrap().execute(
-        "INSERT INTO wishlist (igdb_id, game_json) VALUES (?1, ?2)
+        "INSERT INTO wishlist (igdb_id, game_json, sort_order)
+         VALUES (?1, ?2, COALESCE((SELECT MAX(sort_order) + 1 FROM wishlist), 1))
          ON CONFLICT(igdb_id) DO UPDATE SET game_json = excluded.game_json",
         rusqlite::params![game.id, json],
     )?;

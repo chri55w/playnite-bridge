@@ -533,6 +533,26 @@ const wishlistPreview = document.getElementById('wishlist-preview');
 const wishlistSave = document.getElementById('wishlist-save');
 let pendingWishlistGame = null;
 
+document.getElementById('wishlist-add-button').addEventListener('click', () => {
+    document.getElementById('wishlist-import').hidden = false;
+    wishlistUrl.focus();
+});
+document.getElementById('wishlist-dialog-close').addEventListener('click', () => {
+    document.getElementById('wishlist-import').hidden = true;
+    wishlistPreview.hidden = true;
+});
+document.getElementById('wishlist-steam-import').addEventListener('click', async () => {
+    const button = document.getElementById('wishlist-steam-import');
+    button.disabled = true;
+    try {
+        const result = await api('/wishlist/import-steam', { method: 'POST', body: JSON.stringify({ url: wishlistUrl.value.trim() }) });
+        wishlistStatus.textContent = `Imported ${result.imported} games${result.skipped ? `; skipped ${result.skipped}.` : '.'}`;
+        document.getElementById('wishlist-import').hidden = true;
+        await loadWishlist();
+    } catch (error) { wishlistStatus.textContent = error.message; }
+    finally { button.disabled = false; }
+});
+
 async function loadWishlist() {
     const list = document.getElementById('wishlist-games');
     try {
@@ -546,6 +566,19 @@ async function loadWishlist() {
         for (const game of games) {
             const row = document.createElement('li');
             row.className = 'wishlist-game';
+            row.draggable = true;
+            row.dataset.wishlistId = game.id;
+            row.addEventListener('dragstart', () => row.classList.add('dragging'));
+            row.addEventListener('dragend', () => row.classList.remove('dragging'));
+            row.addEventListener('dragover', event => event.preventDefault());
+            row.addEventListener('drop', async event => {
+                event.preventDefault();
+                const dragged = list.querySelector('.wishlist-game.dragging');
+                if (!dragged || dragged === row) return;
+                list.insertBefore(dragged, row);
+                try { await api('/wishlist/order', { method: 'PUT', body: JSON.stringify({ ids: [...list.children].map(item => Number(item.dataset.wishlistId)) }) }); }
+                catch (error) { wishlistStatus.textContent = error.message; await loadWishlist(); }
+            });
             if (game.coverUrl) {
                 const cover = document.createElement('img');
                 cover.className = 'wishlist-game-cover';
@@ -593,9 +626,29 @@ async function loadWishlist() {
                     price.rel = 'noreferrer';
                 }
             }
+            if (game.storePrices?.length) {
+                price.replaceChildren();
+                price.classList.add('wishlist-game-prices');
+                for (const offer of game.storePrices.slice(0, 3)) {
+                    const store = document.createElement('a');
+                    store.className = 'wishlist-store-price';
+                    store.href = offer.url || game.dealUrl || '#';
+                    store.target = '_blank';
+                    store.rel = 'noreferrer';
+                    store.title = offer.shop;
+                    store.innerHTML = `<span class="store-icon">${esc(offer.shop.slice(0, 1))}</span><span>${formatWishlistPrice(offer.amount, offer.currency)}</span>`;
+                    price.append(store);
+                }
+                if (game.lowestPrice) {
+                    const low = document.createElement('span');
+                    low.className = 'wishlist-lowest-price';
+                    low.textContent = `Historic low: ${formatWishlistPrice(game.lowestPrice.amount, game.lowestPrice.currency)}`;
+                    price.append(low);
+                }
+            }
             const remove = document.createElement('button');
-            remove.className = 'btn-toolbar';
-            remove.textContent = 'Remove';
+            remove.className = 'btn-icon wishlist-remove';
+            remove.innerHTML = '×<span class="sr-only">Remove</span>';
             remove.setAttribute('aria-label', `Remove ${game.name} from wishlist`);
             remove.addEventListener('click', async () => {
                 remove.disabled = true;
@@ -1016,7 +1069,16 @@ async function loadSettings() {
         const shops = document.getElementById('wishlist-shops');
         shops.replaceChildren();
         const selected = new Set(settings.allowedShopIds);
-        for (const shop of settings.shops) {
+        const orderedShops = [...settings.shops].sort((left, right) => {
+            const leftPriority = selected.indexOf(left.id);
+            const rightPriority = selected.indexOf(right.id);
+            return (leftPriority < 0 ? Number.MAX_SAFE_INTEGER : leftPriority) - (rightPriority < 0 ? Number.MAX_SAFE_INTEGER : rightPriority);
+        });
+        const saveShopOrder = async () => {
+            const allowedShopIds = [...shops.querySelectorAll('input:checked')].map(item => Number(item.value));
+            await api('/wishlist/settings', { method: 'PUT', body: JSON.stringify({ allowedShopIds }) });
+        };
+        for (const shop of orderedShops) {
             const label = document.createElement('label');
             label.className = 'wishlist-shop-option';
             const input = document.createElement('input');
@@ -1024,13 +1086,9 @@ async function loadSettings() {
             input.value = shop.id;
             input.checked = selected.has(shop.id);
             input.addEventListener('change', async () => {
-                const allowedShopIds = [...shops.querySelectorAll('input:checked')]
-                    .map(item => Number(item.value));
                 input.disabled = true;
                 try {
-                    await api('/wishlist/settings', {
-                        method: 'PUT', body: JSON.stringify({ allowedShopIds }),
-                    });
+                    await saveShopOrder();
                     toast('Wishlist store filter saved');
                 } catch (error) {
                     input.checked = !input.checked;
@@ -1040,6 +1098,22 @@ async function loadSettings() {
                 }
             });
             label.append(input, document.createTextNode(shop.title));
+            if (input.checked) {
+                const controls = document.createElement('span');
+                controls.className = 'wishlist-shop-priority';
+                for (const [direction, glyph, title] of [['up', '↑', 'Increase priority'], ['down', '↓', 'Decrease priority']]) {
+                    const button = document.createElement('button');
+                    button.type = 'button'; button.className = 'btn-icon'; button.textContent = glyph; button.title = title;
+                    button.addEventListener('click', async () => {
+                        if (direction === 'up' && label.previousElementSibling) shops.insertBefore(label, label.previousElementSibling);
+                        if (direction === 'down' && label.nextElementSibling) shops.insertBefore(label.nextElementSibling, label);
+                        try { await saveShopOrder(); toast('Wishlist store priority saved'); }
+                        catch (error) { toast(error.message); await loadSettings(); }
+                    });
+                    controls.append(button);
+                }
+                label.append(controls);
+            }
             shops.append(label);
         }
         document.getElementById('wishlist-shops-button').onclick = () => {

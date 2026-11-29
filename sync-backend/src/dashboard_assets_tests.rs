@@ -117,6 +117,17 @@ fn wishlist_ships_cover_art_lowest_price_and_store_filter_controls() {
 }
 
 #[test]
+fn wishlist_ships_import_ordering_and_multiple_store_prices() {
+    assert!(DASHBOARD_HTML.contains("id=\"wishlist-add-button\""));
+    assert!(DASHBOARD_HTML.contains("id=\"wishlist-steam-import\""));
+    assert!(DASHBOARD_JS.contains("/wishlist/import-steam"));
+    assert!(DASHBOARD_JS.contains("/wishlist/order"));
+    assert!(DASHBOARD_JS.contains("game.storePrices.slice(0, 3)"));
+    assert!(DASHBOARD_JS.contains("wishlist-lowest-price"));
+    assert!(DASHBOARD_CSS.contains(".wishlist-dialog-card {"));
+}
+
+#[test]
 fn game_detail_ships_richer_metadata_and_navigation_controls() {
     assert!(DASHBOARD_JS.contains("function renderRichGameText(value)"));
     assert!(DASHBOARD_JS.contains("game-detail-hero"));
