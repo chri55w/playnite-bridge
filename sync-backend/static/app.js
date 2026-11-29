@@ -98,6 +98,7 @@ async function loadOverview() {
         const data = await api('/dashboard/overview');
 
         document.getElementById('stat-games').textContent = data.totalGames.toLocaleString();
+        document.getElementById('stat-wishlist').textContent = data.wishlistCount.toLocaleString();
         document.getElementById('stat-clients').textContent = data.totalClients;
         document.getElementById('stat-playtime').textContent = Math.round(data.totalPlaytimeHours).toLocaleString();
         document.getElementById('stat-syncs').textContent = data.recentSyncs.length;

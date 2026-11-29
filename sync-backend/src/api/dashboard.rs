@@ -15,6 +15,7 @@ async fn overview(State(state): State<AppState>) -> AppResult<Json<DashboardOver
 
     let result = tokio::task::spawn_blocking(move || {
         let total_games = db::games::count(&db)?;
+        let wishlist_count: i64 = db.lock().unwrap().query_row("SELECT COUNT(*) FROM wishlist", [], |row| row.get(0))?;
         let clients = db::clients::list_summaries(&db)?;
         let total_clients = clients.len() as i64;
         let total_playtime_hours = db::games::total_playtime_hours(&db)?;
@@ -25,6 +26,7 @@ async fn overview(State(state): State<AppState>) -> AppResult<Json<DashboardOver
 
         Ok::<_, AppError>(DashboardOverview {
             total_games,
+            wishlist_count,
             total_clients,
             total_playtime_hours,
             clients,

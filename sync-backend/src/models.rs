@@ -268,6 +268,7 @@ pub struct SyncPullResponse {
 #[serde(rename_all = "camelCase")]
 pub struct DashboardOverview {
     pub total_games: i64,
+    pub wishlist_count: i64,
     pub total_clients: i64,
     pub total_playtime_hours: f64,
     pub unsyncable_games: i64,

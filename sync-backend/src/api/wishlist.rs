@@ -1157,6 +1157,11 @@ mod tests {
         assert_eq!(games.len(), 1);
         assert_eq!(games[0].steam_url, game.steam_url);
 
+        let response = router.clone().oneshot(request("GET", "/api/dashboard/overview")).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = to_bytes(response.into_body(), 8192).await.unwrap();
+        assert_eq!(serde_json::from_slice::<serde_json::Value>(&bytes).unwrap()["wishlistCount"], 1);
+
         let response = router
             .clone()
             .oneshot(request("GET", "/api/wishlist/settings"))
@@ -1175,6 +1180,9 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::NO_CONTENT);
+        let response = router.clone().oneshot(request("GET", "/api/dashboard/overview")).await.unwrap();
+        let bytes = to_bytes(response.into_body(), 8192).await.unwrap();
+        assert_eq!(serde_json::from_slice::<serde_json::Value>(&bytes).unwrap()["wishlistCount"], 0);
         let response = router
             .oneshot(request("GET", "/api/wishlist"))
             .await
