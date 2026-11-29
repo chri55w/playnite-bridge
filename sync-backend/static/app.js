@@ -522,7 +522,7 @@ document.getElementById('game-detail').addEventListener('click', async event => 
     document.getElementById('page-game-detail').classList.remove('active');
     document.querySelectorAll('.nav-item').forEach(item => item.classList.toggle('active', item.dataset.page === 'games'));
     document.getElementById('page-games').classList.add('active');
-    await loadFilterOptions();
+    await loadGameFilterOptions();
     select.value = value;
     await loadGames(true);
 });

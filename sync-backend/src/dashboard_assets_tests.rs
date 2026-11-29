@@ -123,6 +123,7 @@ fn game_detail_ships_richer_metadata_and_navigation_controls() {
     assert!(DASHBOARD_JS.contains("g.installations"));
     assert!(DASHBOARD_JS.contains("detailFilterChip('genre'"));
     assert!(DASHBOARD_JS.contains("data-library-filter"));
+    assert!(DASHBOARD_JS.contains("await loadGameFilterOptions();"));
     assert!(DASHBOARD_JS.contains("gameLinkIcon(link)"));
     assert!(DASHBOARD_JS.contains("hltb-progress"));
     assert!(DASHBOARD_CSS.contains(".game-detail-hero {"));
