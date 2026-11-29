@@ -88,6 +88,26 @@ fn parse_steam_wishlist(input: &str) -> AppResult<SteamWishlistLink> {
     }
 }
 
+fn steam_wishlist_app_ids(page: &str) -> Vec<u32> {
+    const APP_URL: &str = "store.steampowered.com/app/";
+    let mut ids = page
+        .match_indices(APP_URL)
+        .filter_map(|(offset, _)| {
+            let digits: String = page[offset + APP_URL.len()..]
+                .chars()
+                .take_while(|character| character.is_ascii_digit())
+                .collect();
+            digits
+                .parse::<u32>()
+                .ok()
+                .filter(|id| *id > 0 && id.to_string() == digits)
+        })
+        .collect::<Vec<_>>();
+    ids.sort_unstable();
+    ids.dedup();
+    ids
+}
+
 #[derive(Deserialize)]
 struct Token {
     access_token: String,
@@ -657,24 +677,14 @@ async fn pricing_settings(State(state): State<AppState>) -> AppResult<Json<Prici
             enabled: false,
             country: "US".into(),
             shops: vec![],
-            allowed_shop_ids: vec![],
+            allowed_shop_ids: allowed_shop_ids(&state.db)?,
         }));
     };
-    if config.itad_api_key.is_none() {
-        return Ok(Json(PricingSettings {
-            enabled: false,
-            country: config.itad_country.clone(),
-            shops: vec![],
-            allowed_shop_ids: vec![],
-        }));
-    }
-    let shops = state
-        .wishlist_catalog
-        .active_shops(&config.itad_country)
-        .await?;
+    let country = config.itad_country.clone();
+    let shops = state.wishlist_catalog.active_shops(&country).await?;
     Ok(Json(PricingSettings {
-        enabled: true,
-        country: config.itad_country.clone(),
+        enabled: config.itad_api_key.is_some(),
+        country,
         shops,
         allowed_shop_ids: allowed_shop_ids(&state.db)?,
     }))
@@ -727,45 +737,27 @@ async fn import_steam_wishlist(
         SteamWishlistLink::Profiles(id) => format!("profiles/{id}"),
         SteamWishlistLink::Vanity(name) => format!("id/{name}"),
     };
-    let mut app_ids = Vec::new();
-    for page in 0..=5 {
-        let url = format!("https://store.steampowered.com/wishlist/{path}/wishlistdata/?p={page}");
-        let entries: serde_json::Value = state
-            .wishlist_catalog
-            .client
-            .get(url)
-            .header("User-Agent", "Playnite Bridge wishlist importer/1.0")
-            .header("Accept", "application/json, text/javascript, */*; q=0.01")
-            .send()
-            .await
-            .map_err(|_| {
-                AppError::BadRequest(
-                    "Steam wishlist could not be loaded. Steam may have blocked this server or changed its wishlist endpoint.".into(),
-                )
-            })?
-            .error_for_status()
-            .map_err(|_| {
-                AppError::BadRequest(
-                    "Steam wishlist could not be loaded. Steam may have blocked this server or changed its wishlist endpoint.".into(),
-                )
-            })?
-            .json()
-            .await
-            .map_err(|_| {
-                AppError::BadRequest(
-                    "Steam wishlist returned an invalid response. Steam may have changed its wishlist endpoint.".into(),
-                )
-            })?;
-        let apps = entries.as_object().ok_or_else(|| {
-            AppError::BadRequest("Steam returned an unsupported wishlist response.".into())
-        })?;
-        app_ids.extend(apps.keys().filter_map(|id| id.parse::<u32>().ok()));
-        if apps.len() < 50 {
-            break;
-        }
+    let page = state
+        .wishlist_catalog
+        .client
+        .get(format!("https://store.steampowered.com/wishlist/{path}/"))
+        .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36")
+        .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+        .send()
+        .await
+        .map_err(|_| AppError::BadRequest("Steam wishlist could not be loaded. Check that its link is valid and accessible.".into()))?
+        .error_for_status()
+        .map_err(|_| AppError::BadRequest("Steam wishlist could not be loaded. Check that its link is valid and accessible.".into()))?
+        .text()
+        .await
+        .map_err(|_| AppError::BadRequest("Steam wishlist could not be read. Please try again.".into()))?;
+    let app_ids = steam_wishlist_app_ids(&page);
+    if app_ids.is_empty() {
+        return Err(AppError::BadRequest(
+            "Steam did not expose any games from this wishlist. Check the link and try again."
+                .into(),
+        ));
     }
-    app_ids.sort_unstable();
-    app_ids.dedup();
     if app_ids.len() > 250 {
         return Err(AppError::BadRequest(
             "Steam wishlist imports are limited to 250 games at a time.".into(),
@@ -897,6 +889,17 @@ mod tests {
         );
         assert_eq!(steam_app_id(Some("https://example.com/app/620/")), None);
         assert_eq!(steam_app_id(Some("not a url")), None);
+    }
+
+    #[test]
+    fn extracts_unique_game_ids_from_the_current_steam_wishlist_page() {
+        let page = concat!(
+            "<a href=\"https://store.steampowered.com/app/620/Portal_2\">Portal 2</a>",
+            "<a href=\"https://store.steampowered.com/app/620/Portal_2\">Portal 2</a>",
+            "<a href=\"https://store.steampowered.com/app/570/Dota_2\">Dota 2</a>",
+            "<a href=\"https://store.steampowered.com/app/not-a-game\">Bad</a>"
+        );
+        assert_eq!(steam_wishlist_app_ids(page), vec![570, 620]);
     }
 
     #[tokio::test]

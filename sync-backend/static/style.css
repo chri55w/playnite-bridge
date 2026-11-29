@@ -348,6 +348,7 @@ body {
     color: var(--text-bright);
     letter-spacing: -0.2px;
 }
+.wishlist-page-actions { display: flex; gap: 8px; }
 
 .header-count {
     font-family: var(--font-mono);
@@ -1111,6 +1112,7 @@ a.wishlist-game-price:hover { text-decoration: underline; }
 }
 
 .btn-ghost:hover { background: var(--surface); color: var(--text); border-color: var(--surface-active); }
+.wishlist-dialog-card #wishlist-steam-import { width: auto; min-width: 88px; padding: 0 11px; }
 
 .btn-icon {
     display: inline-flex;

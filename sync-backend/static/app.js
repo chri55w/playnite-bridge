@@ -440,19 +440,25 @@ const STORE_ICON_URLS = {
     steam: 'https://store.steampowered.com/favicon.ico',
     'gog.com': 'https://www.gog.com/favicon.ico',
     gog: 'https://www.gog.com/favicon.ico',
-    'epic games store': 'https://store.epicgames.com/favicon.ico',
-    epic: 'https://store.epicgames.com/favicon.ico',
-    'humble bundle': 'https://www.humblebundle.com/favicon.ico',
-    humble: 'https://www.humblebundle.com/favicon.ico',
+    'epic games store': 'https://cdn.simpleicons.org/epicgames/ffffff',
+    'epic game store': 'https://cdn.simpleicons.org/epicgames/ffffff',
+    'epic games': 'https://cdn.simpleicons.org/epicgames/ffffff',
+    epic: 'https://cdn.simpleicons.org/epicgames/ffffff',
+    'humble bundle': 'https://cdn.simpleicons.org/humblebundle/ffffff',
+    'humble store': 'https://cdn.simpleicons.org/humblebundle/ffffff',
+    humble: 'https://cdn.simpleicons.org/humblebundle/ffffff',
     fanatical: 'https://www.fanatical.com/favicon.ico',
-    'green man gaming': 'https://www.greenmangaming.com/favicon.ico',
+    'green man gaming': 'https://www.google.com/s2/favicons?domain=greenmangaming.com&sz=64',
+    greenmangaming: 'https://www.google.com/s2/favicons?domain=greenmangaming.com&sz=64',
     gamesplanet: 'https://us.gamesplanet.com/favicon.ico',
     gamersgate: 'https://www.gamersgate.com/favicon.ico',
     'microsoft store': 'https://www.microsoft.com/favicon.ico',
     xbox: 'https://www.xbox.com/favicon.ico',
     'ea app': 'https://www.ea.com/favicon.ico',
+    'ea store': 'https://www.ea.com/favicon.ico',
     ea: 'https://www.ea.com/favicon.ico',
     ubisoft: 'https://store.ubisoft.com/favicon.ico',
+    'ubisoft store': 'https://store.ubisoft.com/favicon.ico',
 };
 
 function serviceIconUrl(url) {
@@ -656,9 +662,9 @@ async function loadWishlist() {
             metadata.textContent = [game.releaseDate?.slice(0, 4), ...(game.genres || []).slice(0, 3)]
                 .filter(Boolean).join(' · ') || 'View game details';
             open.append(title, metadata);
-            const price = document.createElement(game.currentPrice?.url ? 'a' : 'span');
+            const price = document.createElement(game.storePrices?.length ? 'div' : game.currentPrice?.url ? 'a' : 'span');
             price.className = 'wishlist-game-price';
-            if (game.currentPrice?.url) {
+            if (!game.storePrices?.length && game.currentPrice?.url) {
                 price.href = game.currentPrice.url;
                 price.target = '_blank';
                 price.rel = 'noreferrer';
@@ -1110,13 +1116,12 @@ async function loadSettings() {
     const group = document.getElementById('wishlist-pricing-settings');
     try {
         const settings = await api('/wishlist/settings');
-        if (!settings.enabled) {
-            group.hidden = true;
-            return;
-        }
         group.hidden = false;
+        document.getElementById('wishlist-shops-button').disabled = !settings.shops.length;
         document.getElementById('wishlist-pricing-description').textContent =
-            `Lowest prices from IsThereAnyDeal in ${settings.country}. Leave every store unchecked to include all stores.`;
+            settings.enabled
+                ? `Lowest prices from IsThereAnyDeal in ${settings.country}. Select stores to filter; their order sets price priority. Leave every store unchecked to include all stores.`
+                : `Set store filters and priority now. Add an IsThereAnyDeal API key to enable live prices.`;
         const shops = document.getElementById('wishlist-shops');
         shops.replaceChildren();
         const selected = new Set(settings.allowedShopIds);
@@ -1140,6 +1145,8 @@ async function loadSettings() {
                 input.disabled = true;
                 try {
                     await saveShopOrder();
+                    await loadSettings();
+                    document.getElementById('wishlist-shops').hidden = false;
                     toast('Wishlist store filter saved');
                 } catch (error) {
                     input.checked = !input.checked;
@@ -1171,7 +1178,9 @@ async function loadSettings() {
             shops.hidden = !shops.hidden;
         };
     } catch (e) {
-        group.hidden = true;
+        group.hidden = false;
+        document.getElementById('wishlist-pricing-description').textContent = `Could not load stores: ${e.message}`;
+        document.getElementById('wishlist-shops-button').disabled = true;
     }
 }
 

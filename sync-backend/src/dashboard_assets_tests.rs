@@ -127,6 +127,10 @@ fn wishlist_ships_import_ordering_and_multiple_store_prices() {
     assert!(DASHBOARD_JS.contains("store-icon-fallback"));
     assert!(DASHBOARD_JS.contains("wishlist-lowest-price"));
     assert!(DASHBOARD_CSS.contains("flex-direction: column"));
+    assert!(DASHBOARD_CSS.contains(".wishlist-page-actions { display: flex; gap: 8px; }"));
+    assert!(DASHBOARD_HTML.contains("Stores and price priority"));
+    assert!(DASHBOARD_JS.contains("their order sets price priority"));
+    assert!(DASHBOARD_JS.contains("Set store filters and priority now"));
     assert!(DASHBOARD_CSS.contains(".wishlist-dialog-card {"));
 }
 
