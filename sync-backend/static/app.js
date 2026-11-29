@@ -590,7 +590,19 @@ const wishlistDialogStatus = document.getElementById('wishlist-dialog-status');
 const wishlistPreview = document.getElementById('wishlist-preview');
 const wishlistSearchResults = document.getElementById('wishlist-search-results');
 const wishlistSave = document.getElementById('wishlist-save');
+const wishlistSearch = document.getElementById('wishlist-search');
+const wishlistHideUnreleased = document.getElementById('wishlist-hide-unreleased');
 let pendingWishlistGame = null;
+
+function applyWishlistFilters() {
+    const query = wishlistSearch.value.trim().toLowerCase();
+    const today = new Date().toISOString().slice(0, 10);
+    document.querySelectorAll('#wishlist-games .wishlist-game').forEach(row => {
+        const matchesSearch = !query || row.dataset.wishlistName.includes(query);
+        const unreleased = row.dataset.releaseDate > today;
+        row.hidden = !matchesSearch || (wishlistHideUnreleased.checked && unreleased);
+    });
+}
 
 function renderWishlistPreview(game) {
     const target = document.getElementById('wishlist-preview-game');
@@ -679,6 +691,8 @@ async function loadWishlist() {
             row.className = 'wishlist-game';
             row.draggable = true;
             row.dataset.wishlistId = game.id;
+            row.dataset.wishlistName = game.name.toLowerCase();
+            row.dataset.releaseDate = game.releaseDate || '';
             row.addEventListener('dragstart', () => row.classList.add('dragging'));
             row.addEventListener('dragend', () => { row.classList.remove('dragging'); list.querySelectorAll('.drop-before').forEach(item => item.classList.remove('drop-before')); });
             row.addEventListener('dragover', event => { event.preventDefault(); if (list.querySelector('.wishlist-game.dragging') !== row) row.classList.add('drop-before'); });
@@ -801,10 +815,14 @@ async function loadWishlist() {
             row.append(dragHandle, open, price, dealIndicator, remove);
             list.append(row);
         }
+        applyWishlistFilters();
     } catch (error) {
         wishlistStatus.textContent = `Could not load the wishlist. ${error.message}`;
     }
 }
+
+wishlistSearch.addEventListener('input', applyWishlistFilters);
+wishlistHideUnreleased.addEventListener('change', applyWishlistFilters);
 
 document.getElementById('wishlist-refresh-prices').addEventListener('click', async event => {
     const button = event.currentTarget;
