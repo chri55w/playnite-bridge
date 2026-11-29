@@ -6,6 +6,7 @@ const MIGRATION_003: &str = include_str!("../../migrations/003_client_status.sql
 const MIGRATION_004: &str = include_str!("../../migrations/004_image_hashes.sql");
 const MIGRATION_005: &str = include_str!("../../migrations/005_wishlist.sql");
 const MIGRATION_006: &str = include_str!("../../migrations/006_hltb.sql");
+const MIGRATION_007: &str = include_str!("../../migrations/007_wishlist_price_settings.sql");
 
 pub fn run(db: &Db) -> Result<(), rusqlite::Error> {
     let conn = db.lock().unwrap();
@@ -27,6 +28,7 @@ pub fn run(db: &Db) -> Result<(), rusqlite::Error> {
         (4, "004_image_hashes", MIGRATION_004),
         (5, "005_wishlist", MIGRATION_005),
         (6, "006_hltb", MIGRATION_006),
+        (7, "007_wishlist_price_settings", MIGRATION_007),
     ];
 
     for (id, name, sql) in migrations {

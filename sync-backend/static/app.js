@@ -438,14 +438,54 @@ async function loadWishlist() {
         }
         for (const game of games) {
             const row = document.createElement('li');
+            row.className = 'wishlist-game';
+            if (game.coverUrl) {
+                const cover = document.createElement('img');
+                cover.className = 'wishlist-game-cover';
+                cover.src = game.coverUrl;
+                cover.alt = '';
+                cover.loading = 'lazy';
+                row.append(cover);
+            } else {
+                const cover = document.createElement('div');
+                cover.className = 'wishlist-game-cover wishlist-game-cover-missing';
+                cover.setAttribute('aria-hidden', 'true');
+                row.append(cover);
+            }
             const open = document.createElement('button');
-            open.className = 'btn-toolbar wishlist-game-title';
-            open.textContent = game.name;
+            open.className = 'wishlist-game-main';
             open.addEventListener('click', () => {
                 detailRequest++;
                 showDetailPage('wishlist');
                 renderGameDetail(game, document.getElementById('game-detail'));
             });
+            const title = document.createElement('strong');
+            title.textContent = game.name;
+            const metadata = document.createElement('span');
+            metadata.className = 'wishlist-game-meta';
+            metadata.textContent = [game.releaseDate?.slice(0, 4), ...(game.genres || []).slice(0, 3)]
+                .filter(Boolean).join(' · ') || 'View game details';
+            open.append(title, metadata);
+            const price = document.createElement(game.currentPrice?.url ? 'a' : 'span');
+            price.className = 'wishlist-game-price';
+            if (game.currentPrice?.url) {
+                price.href = game.currentPrice.url;
+                price.target = '_blank';
+                price.rel = 'noreferrer';
+            }
+            if (game.currentPrice) {
+                const formatted = formatWishlistPrice(game.currentPrice.amount, game.currentPrice.currency);
+                price.textContent = `${formatted} at ${game.currentPrice.shop}` +
+                    (game.currentPrice.cut ? ` · -${game.currentPrice.cut}%` : '');
+                price.title = `Lowest price across your included stores (normally ${formatWishlistPrice(game.currentPrice.regularAmount, game.currentPrice.currency)})`;
+            } else {
+                price.textContent = game.dealUrl ? 'Check prices on IsThereAnyDeal' : 'No price available';
+                if (game.dealUrl) {
+                    price.href = game.dealUrl;
+                    price.target = '_blank';
+                    price.rel = 'noreferrer';
+                }
+            }
             const remove = document.createElement('button');
             remove.className = 'btn-toolbar';
             remove.textContent = 'Remove';
@@ -461,11 +501,19 @@ async function loadWishlist() {
                     remove.disabled = false;
                 }
             });
-            row.append(open, remove);
+            row.append(open, price, remove);
             list.append(row);
         }
     } catch (error) {
         wishlistStatus.textContent = `Could not load the wishlist. ${error.message}`;
+    }
+}
+
+function formatWishlistPrice(amount, currency) {
+    try {
+        return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount);
+    } catch (_) {
+        return `${amount} ${currency}`;
     }
 }
 
@@ -847,6 +895,51 @@ async function loadSettings() {
         document.getElementById('setting-regcode').textContent = data.code;
     } catch (e) {
         document.getElementById('setting-regcode').textContent = '—';
+    }
+    const group = document.getElementById('wishlist-pricing-settings');
+    try {
+        const settings = await api('/wishlist/settings');
+        if (!settings.enabled) {
+            group.hidden = true;
+            return;
+        }
+        group.hidden = false;
+        document.getElementById('wishlist-pricing-description').textContent =
+            `Lowest prices from IsThereAnyDeal in ${settings.country}. Leave every store unchecked to include all stores.`;
+        const shops = document.getElementById('wishlist-shops');
+        shops.replaceChildren();
+        const selected = new Set(settings.allowedShopIds);
+        for (const shop of settings.shops) {
+            const label = document.createElement('label');
+            label.className = 'wishlist-shop-option';
+            const input = document.createElement('input');
+            input.type = 'checkbox';
+            input.value = shop.id;
+            input.checked = selected.has(shop.id);
+            input.addEventListener('change', async () => {
+                const allowedShopIds = [...shops.querySelectorAll('input:checked')]
+                    .map(item => Number(item.value));
+                input.disabled = true;
+                try {
+                    await api('/wishlist/settings', {
+                        method: 'PUT', body: JSON.stringify({ allowedShopIds }),
+                    });
+                    toast('Wishlist store filter saved');
+                } catch (error) {
+                    input.checked = !input.checked;
+                    toast(error.message);
+                } finally {
+                    input.disabled = false;
+                }
+            });
+            label.append(input, document.createTextNode(shop.title));
+            shops.append(label);
+        }
+        document.getElementById('wishlist-shops-button').onclick = () => {
+            shops.hidden = !shops.hidden;
+        };
+    } catch (e) {
+        group.hidden = true;
     }
 }
 

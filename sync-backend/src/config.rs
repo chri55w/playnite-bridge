@@ -18,6 +18,8 @@ pub struct WishlistConfig {
     pub igdb_client_id: String,
     pub igdb_client_secret: String,
     pub itad_api_key: Option<String>,
+    #[serde(default = "default_itad_country")]
+    pub itad_country: String,
 }
 
 impl std::fmt::Debug for WishlistConfig {
@@ -58,23 +60,46 @@ pub struct SyncConfig {
     pub log_retention_days: u32,
 }
 
-fn default_port() -> u16 { 19822 }
-fn default_host() -> String { "0.0.0.0".into() }
-fn default_db_path() -> String { "./playnite-sync.db".into() }
-fn default_true() -> bool { true }
-fn default_service_name() -> String { "Playnite Sync".into() }
-fn default_max_push_batch() -> usize { 500 }
-fn default_log_retention() -> u32 { 30 }
+fn default_port() -> u16 {
+    19822
+}
+fn default_host() -> String {
+    "0.0.0.0".into()
+}
+fn default_db_path() -> String {
+    "./playnite-sync.db".into()
+}
+fn default_true() -> bool {
+    true
+}
+fn default_service_name() -> String {
+    "Playnite Sync".into()
+}
+fn default_max_push_batch() -> usize {
+    500
+}
+fn default_log_retention() -> u32 {
+    30
+}
+fn default_itad_country() -> String {
+    "US".into()
+}
 
 impl Default for DiscoveryConfig {
     fn default() -> Self {
-        Self { enabled: default_true(), service_name: default_service_name() }
+        Self {
+            enabled: default_true(),
+            service_name: default_service_name(),
+        }
     }
 }
 
 impl Default for SyncConfig {
     fn default() -> Self {
-        Self { max_push_batch: default_max_push_batch(), log_retention_days: default_log_retention() }
+        Self {
+            max_push_batch: default_max_push_batch(),
+            log_retention_days: default_log_retention(),
+        }
     }
 }
 
@@ -87,8 +112,13 @@ impl Config {
 
     pub fn default_config() -> Self {
         Self {
-            server: ServerConfig { port: default_port(), host: default_host() },
-            database: DatabaseConfig { path: default_db_path() },
+            server: ServerConfig {
+                port: default_port(),
+                host: default_host(),
+            },
+            database: DatabaseConfig {
+                path: default_db_path(),
+            },
             discovery: DiscoveryConfig::default(),
             sync: SyncConfig::default(),
             wishlist: None,

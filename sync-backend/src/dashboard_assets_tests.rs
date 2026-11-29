@@ -105,3 +105,13 @@ fn library_list_includes_how_long_to_beat_main_story_time() {
     assert!(DASHBOARD_HTML.contains("<th style=\"width:100px\">HLTB</th>"));
     assert!(DASHBOARD_JS.contains("formatHours(g.hltb?.mainStory)"));
 }
+
+#[test]
+fn wishlist_ships_cover_art_lowest_price_and_store_filter_controls() {
+    assert!(DASHBOARD_JS.contains("wishlist-game-cover"));
+    assert!(DASHBOARD_JS.contains("game.currentPrice"));
+    assert!(DASHBOARD_HTML.contains("id=\"wishlist-pricing-settings\""));
+    assert!(DASHBOARD_HTML.contains("id=\"wishlist-shops\""));
+    assert!(DASHBOARD_JS.contains("api('/wishlist/settings'"));
+    assert!(css_rule(".wishlist-game {").contains("grid-template-columns"));
+}

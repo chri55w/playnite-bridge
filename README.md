@@ -164,14 +164,17 @@ Use your [Twitch app credentials for IGDB](https://api-docs.igdb.com/#account-cr
 [wishlist]
 igdb_client_id = "your-client-id"
 igdb_client_secret = "your-client-secret"
-# itad_api_key = "your-isthereanydeal-api-key"
+itad_api_key = "your-isthereanydeal-api-key"
+# Optional: two-letter pricing region; defaults to US.
+# itad_country = "GB"
 ```
 
 Keep the populated config private. In the dashboard's Wishlist tab, paste an IGDB
 game URL or a Steam store app URL, preview the match, then add it. The wishlist is
 shared across browsers that use this sync server. The optional
-[IsThereAnyDeal key](https://isthereanydeal.com/apps/) enables deal links for games
-with a confirmed Steam match.
+[IsThereAnyDeal key](https://isthereanydeal.com/apps/) enables current lowest prices and
+deal links for games with a confirmed Steam match. Choose which stores count towards the
+lowest price in dashboard Settings.
 
 ## Additions in this fork
 

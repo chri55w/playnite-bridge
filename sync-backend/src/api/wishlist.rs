@@ -113,7 +113,73 @@ struct DealLookup {
 
 #[derive(Deserialize)]
 struct DealGame {
+    id: String,
     slug: String,
+}
+
+#[derive(Deserialize)]
+struct DealOverviewResponse {
+    prices: Vec<DealOverview>,
+}
+
+#[derive(Deserialize)]
+struct DealOverview {
+    id: String,
+    current: Option<CurrentDeal>,
+}
+
+#[derive(Deserialize)]
+struct CurrentDeal {
+    shop: DealShop,
+    price: DealAmount,
+    regular: DealAmount,
+    cut: u8,
+    url: String,
+}
+
+#[derive(Deserialize, Serialize)]
+struct DealShop {
+    id: i64,
+    name: String,
+}
+
+#[derive(Deserialize, Serialize)]
+struct DealAmount {
+    amount: f64,
+    currency: String,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WishlistPrice {
+    shop: String,
+    shop_id: i64,
+    amount: f64,
+    currency: String,
+    regular_amount: f64,
+    cut: u8,
+    url: String,
+}
+
+#[derive(Deserialize, Serialize)]
+struct DealShopOption {
+    id: i64,
+    title: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PricingSettings {
+    enabled: bool,
+    country: String,
+    shops: Vec<DealShopOption>,
+    allowed_shop_ids: Vec<i64>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdatePricingSettings {
+    allowed_shop_ids: Vec<i64>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -129,6 +195,10 @@ struct WishlistGame {
     igdb_url: String,
     steam_url: Option<String>,
     deal_url: Option<String>,
+    #[serde(default)]
+    itad_id: Option<String>,
+    #[serde(default)]
+    current_price: Option<WishlistPrice>,
 }
 
 impl Catalog {
@@ -249,8 +319,8 @@ impl Catalog {
             [id] => Some(*id),
             _ => None,
         });
-        let deal_url = match (app_id, config.itad_api_key.as_deref()) {
-            (Some(id), Some(key)) => self.deal_url(id, key).await,
+        let deal_game = match (app_id, config.itad_api_key.as_deref()) {
+            (Some(id), Some(key)) => self.deal_game(id, key).await,
             _ => None,
         };
         Ok(WishlistGame {
@@ -278,11 +348,13 @@ impl Catalog {
                 .collect(),
             igdb_url: format!("https://www.igdb.com/games/{}", game.slug),
             steam_url: app_id.map(|id| format!("https://store.steampowered.com/app/{id}/")),
-            deal_url,
+            deal_url: deal_game.as_ref().map(deal_url),
+            itad_id: deal_game.map(|game| game.id),
+            current_price: None,
         })
     }
 
-    async fn deal_url(&self, app_id: u32, key: &str) -> Option<String> {
+    async fn deal_game(&self, app_id: u32, key: &str) -> Option<DealGame> {
         let lookup: DealLookup = self
             .client
             .get("https://api.isthereanydeal.com/games/lookup/v1")
@@ -296,14 +368,128 @@ impl Catalog {
             .json()
             .await
             .ok()?;
-        let slug = lookup.game?.slug;
-        valid_slug(&slug).then(|| format!("https://isthereanydeal.com/game/{slug}/info/"))
+        let game = lookup.game?;
+        (valid_slug(&game.slug) && !game.id.is_empty()).then_some(game)
+    }
+
+    async fn active_shops(&self, country: &str) -> AppResult<Vec<DealShopOption>> {
+        self.client
+            .get("https://api.isthereanydeal.com/service/shops/v1")
+            .query(&[("country", country)])
+            .send()
+            .await
+            .map_err(|_| itad_error())?
+            .error_for_status()
+            .map_err(|_| itad_error())?
+            .json()
+            .await
+            .map_err(|_| itad_error())
+    }
+
+    async fn enrich_prices(
+        &self,
+        games: &mut [WishlistGame],
+        allowed_shop_ids: &[i64],
+    ) -> AppResult<()> {
+        for game in games.iter_mut() {
+            game.current_price = None;
+        }
+        let Some(config) = self.config.as_ref() else {
+            return Ok(());
+        };
+        let Some(key) = config.itad_api_key.as_deref() else {
+            return Ok(());
+        };
+
+        for game in games.iter_mut().filter(|game| game.itad_id.is_none()) {
+            let Some(app_id) = steam_app_id(game.steam_url.as_deref()) else {
+                continue;
+            };
+            let Some(itad_game) = self.deal_game(app_id, key).await else {
+                continue;
+            };
+            game.deal_url = Some(deal_url(&itad_game));
+            game.itad_id = Some(itad_game.id);
+        }
+
+        let ids: Vec<_> = games
+            .iter()
+            .filter_map(|game| game.itad_id.clone())
+            .collect();
+        if ids.is_empty() {
+            return Ok(());
+        }
+        let mut request = self
+            .client
+            .post("https://api.isthereanydeal.com/games/overview/v2")
+            .header("ITAD-API-Key", key)
+            .query(&[("country", config.itad_country.as_str())]);
+        if !allowed_shop_ids.is_empty() {
+            let shops = allowed_shop_ids
+                .iter()
+                .map(i64::to_string)
+                .collect::<Vec<_>>()
+                .join(",");
+            request = request.query(&[("shops", shops)]);
+        }
+        let overview: DealOverviewResponse = request
+            .json(&ids)
+            .send()
+            .await
+            .map_err(|_| itad_error())?
+            .error_for_status()
+            .map_err(|_| itad_error())?
+            .json()
+            .await
+            .map_err(|_| itad_error())?;
+        for price in overview.prices {
+            let Some(current) = price.current else {
+                continue;
+            };
+            if let Some(game) = games
+                .iter_mut()
+                .find(|game| game.itad_id.as_deref() == Some(&price.id))
+            {
+                game.current_price = Some(WishlistPrice {
+                    shop: current.shop.name,
+                    shop_id: current.shop.id,
+                    amount: current.price.amount,
+                    currency: current.price.currency,
+                    regular_amount: current.regular.amount,
+                    cut: current.cut,
+                    url: current.url,
+                });
+            }
+        }
+        Ok(())
+    }
+}
+
+fn deal_url(game: &DealGame) -> String {
+    format!("https://isthereanydeal.com/game/{}/info/", game.slug)
+}
+
+fn steam_app_id(url: Option<&str>) -> Option<u32> {
+    let url = Url::parse(url?).ok()?;
+    if url.host_str()? != "store.steampowered.com" {
+        return None;
+    }
+    let segments: Vec<_> = url.path().trim_end_matches('/').split('/').collect();
+    match segments.as_slice() {
+        ["", "app", id, ..] => id.parse().ok(),
+        _ => None,
     }
 }
 
 fn igdb_error() -> AppError {
     AppError::Internal(
         "IGDB lookup failed. Check the server's IGDB credentials and try again.".into(),
+    )
+}
+
+fn itad_error() -> AppError {
+    AppError::Internal(
+        "IsThereAnyDeal pricing lookup failed. Check the API key and try again.".into(),
     )
 }
 
@@ -323,22 +509,93 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/", get(list).post(save))
         .route("/preview", post(preview))
+        .route(
+            "/settings",
+            get(pricing_settings).put(update_pricing_settings),
+        )
         .route("/{id}", delete(remove))
 }
 
 async fn list(State(state): State<AppState>) -> AppResult<Json<Vec<WishlistGame>>> {
-    let conn = state.db.lock().unwrap();
-    let mut stmt =
-        conn.prepare("SELECT game_json FROM wishlist ORDER BY added_at DESC, igdb_id DESC")?;
-    let rows = stmt
-        .query_map([], |row| row.get::<_, String>(0))?
-        .collect::<Result<Vec<_>, _>>()?;
-    let games = rows
+    let rows = {
+        let conn = state.db.lock().unwrap();
+        let mut stmt =
+            conn.prepare("SELECT game_json FROM wishlist ORDER BY added_at DESC, igdb_id DESC")?;
+        let rows = stmt
+            .query_map([], |row| row.get::<_, String>(0))?
+            .collect::<Result<Vec<_>, _>>()?;
+        rows
+    };
+    let mut games: Vec<WishlistGame> = rows
         .iter()
         .map(|row| serde_json::from_str(row))
         .collect::<Result<_, _>>()
         .map_err(|_| AppError::Internal("Could not read saved wishlist games.".into()))?;
+    let allowed_shops = allowed_shop_ids(&state.db)?;
+    state
+        .wishlist_catalog
+        .enrich_prices(&mut games, &allowed_shops)
+        .await?;
+    for game in &games {
+        persist(&state.db, game)?;
+    }
     Ok(Json(games))
+}
+
+async fn pricing_settings(State(state): State<AppState>) -> AppResult<Json<PricingSettings>> {
+    let Some(config) = state.wishlist_catalog.config.as_ref() else {
+        return Ok(Json(PricingSettings {
+            enabled: false,
+            country: "US".into(),
+            shops: vec![],
+            allowed_shop_ids: vec![],
+        }));
+    };
+    if config.itad_api_key.is_none() {
+        return Ok(Json(PricingSettings {
+            enabled: false,
+            country: config.itad_country.clone(),
+            shops: vec![],
+            allowed_shop_ids: vec![],
+        }));
+    }
+    let shops = state
+        .wishlist_catalog
+        .active_shops(&config.itad_country)
+        .await?;
+    Ok(Json(PricingSettings {
+        enabled: true,
+        country: config.itad_country.clone(),
+        shops,
+        allowed_shop_ids: allowed_shop_ids(&state.db)?,
+    }))
+}
+
+async fn update_pricing_settings(
+    State(state): State<AppState>,
+    Json(input): Json<UpdatePricingSettings>,
+) -> AppResult<StatusCode> {
+    let ids: Vec<_> = input
+        .allowed_shop_ids
+        .into_iter()
+        .filter(|id| *id > 0)
+        .collect();
+    let json = serde_json::to_string(&ids)
+        .map_err(|_| AppError::Internal("Could not save price settings.".into()))?;
+    state.db.lock().unwrap().execute(
+        "UPDATE wishlist_price_settings SET allowed_shop_ids = ?1 WHERE id = 1",
+        [json],
+    )?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+fn allowed_shop_ids(db: &crate::db::Db) -> AppResult<Vec<i64>> {
+    let json: String = db.lock().unwrap().query_row(
+        "SELECT allowed_shop_ids FROM wishlist_price_settings WHERE id = 1",
+        [],
+        |row| row.get(0),
+    )?;
+    Ok(serde_json::from_str(&json).unwrap_or_default())
 }
 
 async fn preview(
@@ -417,6 +674,16 @@ mod tests {
         }
     }
 
+    #[test]
+    fn extracts_only_valid_steam_app_ids_from_saved_links() {
+        assert_eq!(
+            steam_app_id(Some("https://store.steampowered.com/app/620/Portal_2/")),
+            Some(620)
+        );
+        assert_eq!(steam_app_id(Some("https://example.com/app/620/")), None);
+        assert_eq!(steam_app_id(Some("not a url")), None);
+    }
+
     #[tokio::test]
     async fn wishlist_lists_one_entry_per_igdb_id_and_removes_it() {
         let db = crate::db::open_in_memory().unwrap();
@@ -465,6 +732,18 @@ mod tests {
         let games: Vec<WishlistGame> = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(games.len(), 1);
         assert_eq!(games[0].steam_url, game.steam_url);
+
+        let response = router
+            .clone()
+            .oneshot(request("GET", "/api/wishlist/settings"))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = to_bytes(response.into_body(), 8192).await.unwrap();
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&bytes).unwrap()["enabled"],
+            false
+        );
 
         let response = router
             .clone()
