@@ -122,6 +122,7 @@ fn wishlist_ships_import_ordering_and_multiple_store_prices() {
     assert!(DASHBOARD_HTML.contains("id=\"wishlist-refresh-prices\""));
     assert!(DASHBOARD_HTML.contains("id=\"wishlist-hide-unreleased\""));
     assert!(DASHBOARD_JS.contains("function applyWishlistFilters()"));
+    assert!(DASHBOARD_CSS.contains(".wishlist-game[hidden] { display: none; }"));
     assert!(DASHBOARD_JS.contains("function renderWishlistPreview(game)"));
     assert!(DASHBOARD_HTML.contains("id=\"wishlist-steam-import\""));
     assert!(DASHBOARD_JS.contains("/wishlist/import-steam"));
@@ -138,6 +139,7 @@ fn wishlist_ships_import_ordering_and_multiple_store_prices() {
     assert!(DASHBOARD_JS.contains("wishlist-lowest-price"));
     assert!(DASHBOARD_JS.contains("const DEAL_ICONS"));
     assert!(DASHBOARD_JS.contains("function wishlistDeal(game)"));
+    assert!(DASHBOARD_JS.contains("Number(current.cut) > 0"));
     assert!(DASHBOARD_CSS.contains(".wishlist-deal-historic"));
     assert!(DASHBOARD_HTML.contains("Within 15% of low"));
     assert!(DASHBOARD_CSS.contains("flex-direction: column"));

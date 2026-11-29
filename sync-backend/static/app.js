@@ -482,7 +482,7 @@ const DEAL_ICONS = {
 function wishlistDeal(game) {
     const current = game.currentPrice;
     const historic = game.lowestPrice;
-    if (!current) return null;
+    if (!current || !(Number(current.cut) > 0)) return null;
     if (historic?.currency === current.currency && current.amount <= historic.amount * 1.01) return ['historic', 'Historic low'];
     if (historic?.currency === current.currency && current.amount <= historic.amount * 1.15) return ['great', 'Great deal'];
     return null;
