@@ -480,7 +480,8 @@ const DEAL_ICONS = {
 };
 
 function wishlistDeal(game) {
-    const current = game.currentPrice;
+    // Highlight the price the user can actually see at the top of the row.
+    const current = game.storePrices?.[0] || game.currentPrice;
     const historic = game.lowestPrice;
     if (!current || !(Number(current.cut) > 0)) return null;
     if (historic?.currency === current.currency && current.amount <= historic.amount * 1.01) return ['historic', 'Historic low'];
@@ -751,13 +752,13 @@ async function loadWishlist() {
             metadata.textContent = [game.releaseDate?.slice(0, 4), ...(game.genres || []).slice(0, 3)]
                 .filter(Boolean).join(' · ') || 'View game details';
             open.append(title, metadata);
+            const owned = document.createElement('span');
+            owned.className = 'wishlist-owned-slot';
             if (game.owned) {
-                const owned = document.createElement('span');
-                owned.className = 'wishlist-owned';
+                owned.classList.add('wishlist-owned');
                 owned.title = 'In your library';
                 owned.setAttribute('aria-label', 'In your library');
                 owned.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4V4m2 2v12h12V6H6m2 2h8v2H8V8m0 4h8v2H8v-2Z"/></svg>';
-                open.append(owned);
             }
             const price = document.createElement(game.storePrices?.length ? 'div' : game.currentPrice?.url ? 'a' : 'span');
             price.className = 'wishlist-game-price';
@@ -826,7 +827,7 @@ async function loadWishlist() {
                 dealIndicator.setAttribute('aria-label', label);
                 dealIndicator.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${DEAL_ICONS[kind]}</svg>`;
             }
-            row.append(dragHandle, open, price, dealIndicator, remove);
+            row.append(dragHandle, open, owned, price, dealIndicator, remove);
             list.append(row);
         }
         applyWishlistFilters();

@@ -140,6 +140,9 @@ fn wishlist_ships_import_ordering_and_multiple_store_prices() {
     assert!(DASHBOARD_JS.contains("const DEAL_ICONS"));
     assert!(DASHBOARD_JS.contains("function wishlistDeal(game)"));
     assert!(DASHBOARD_JS.contains("Number(current.cut) > 0"));
+    assert!(DASHBOARD_JS.contains("game.storePrices?.[0] || game.currentPrice"));
+    assert!(DASHBOARD_JS.contains("row.append(dragHandle, open, owned, price"));
+    assert!(DASHBOARD_CSS.contains(".wishlist-owned-slot { display: grid; width: 36px;"));
     assert!(DASHBOARD_CSS.contains(".wishlist-deal-historic"));
     assert!(DASHBOARD_HTML.contains("Within 15% of low"));
     assert!(DASHBOARD_CSS.contains("flex-direction: column"));
