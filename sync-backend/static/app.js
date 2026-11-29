@@ -434,6 +434,10 @@ const SERVICE_ICON_URLS = {
     hltb: 'https://howlongtobeat.com/favicon.ico',
     itad: 'https://isthereanydeal.com/favicon.ico',
     igdb: 'https://www.igdb.com/favicon.ico',
+    discord: 'icons/discord.svg',
+    instagram: 'icons/instagram.svg',
+    epic: 'icons/epicgames.svg',
+    fandom: 'icons/fandom.svg',
 };
 
 const STORE_ICON_URLS = {
@@ -467,7 +471,11 @@ function serviceIconUrl(url) {
     if (host.includes('howlongtobeat.com')) return SERVICE_ICON_URLS.hltb;
     if (host.includes('isthereanydeal.com')) return SERVICE_ICON_URLS.itad;
     if (host.includes('igdb.com')) return SERVICE_ICON_URLS.igdb;
-    return `${new URL(url).origin}/favicon.ico`;
+    if (host.includes('discord.com') || host.includes('discord.gg')) return SERVICE_ICON_URLS.discord;
+    if (host.includes('instagram.com')) return SERVICE_ICON_URLS.instagram;
+    if (host.includes('epicgames.com')) return SERVICE_ICON_URLS.epic;
+    if (host.includes('fandom.com') || host.includes('wikia.com')) return SERVICE_ICON_URLS.fandom;
+    return null;
 }
 
 function storeIconUrl(shop) {
@@ -478,6 +486,7 @@ const DEAL_ICONS = {
     historic: '<path d="M7 4V2h10v2h3v6a4 4 0 0 1-4 4h-1.35A3.5 3.5 0 0 1 12 16a3.5 3.5 0 0 1-2.65-2H8a4 4 0 0 1-4-4V4h3Zm-1 2v4a2 2 0 0 0 2 2h.8A12 12 0 0 1 8 8V6H6Zm12 0h-2v2a12 12 0 0 1-.8 4h.8a2 2 0 0 0 2-2V6Zm-8-2v4c0 2.2.73 4.26 2 5.47A8.05 8.05 0 0 0 14 8V4h-4Zm0 18v-2h2v-3h2v3h3v2H7v-2h3Z"/>',
     great: '<path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm4.24 16L12 15.45 7.76 18l1.12-4.82-3.74-3.24 4.93-.42L12 5l1.93 4.52 4.93.42-3.74 3.24L16.24 18Z"/>',
 };
+const ITAD_ICON = '<path d="M21.41 11.58l-9-9A2 2 0 0 0 11 2H4a2 2 0 0 0-2 2v7c0 .55.22 1.05.59 1.41l9 9c.36.36.86.59 1.41.59s1.05-.22 1.41-.59l7-7c.36-.36.59-.86.59-1.41s-.22-1.05-.59-1.42M13 20.59l-9-9V4h7.59l9 9L13 20.59M6.5 5A1.5 1.5 0 1 0 6.5 8 1.5 1.5 0 0 0 6.5 5Z"/>';
 
 function wishlistDeal(game) {
     // Highlight the price the user can actually see at the top of the row.
@@ -499,8 +508,10 @@ function faviconImage(url, className, fallback = '') {
 function gameLinkIcon(link) {
     const url = new URL(link.url);
     const label = link.name || url.hostname;
-    const fallback = '<span class="detail-link-fallback" hidden aria-hidden="true">↗</span>';
-    return `<a class="detail-link-icon" href="${escAttribute(link.url)}" target="_blank" rel="noopener noreferrer" title="${escAttribute(label)}" aria-label="${escAttribute(label)}">${faviconImage(serviceIconUrl(link.url), 'detail-service-icon', fallback)}<span class="sr-only">${esc(label)}</span></a>`;
+    const iconUrl = serviceIconUrl(link.url);
+    const fallback = '<svg class="detail-link-fallback" viewBox="0 0 24 24" hidden aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m6.9 9h-3.02a15.7 15.7 0 0 0-1.3-5.04A8.03 8.03 0 0 1 18.9 11M12 4c.83 1.2 1.44 2.52 1.8 4H10.2c.36-1.48.97-2.8 1.8-4M9.42 5.96A15.7 15.7 0 0 0 8.12 11H5.1a8.03 8.03 0 0 1 4.32-5.04M5.1 13h3.02a15.7 15.7 0 0 0 1.3 5.04A8.03 8.03 0 0 1 5.1 13m6.9 7c-.83-1.2-1.44-2.52-1.8-4h3.6c-.36 1.48-.97 2.8-1.8 4m2.58-1.96A15.7 15.7 0 0 0 15.88 13h3.02a8.03 8.03 0 0 1-4.32 5.04M10 13h4c-.08 1.1-.3 2.12-.6 3h-2.8c-.3-.88-.52-1.9-.6-3m0-2c.08-1.1.3-2.12.6-3h2.8c.3.88.52 1.9.6 3z"/></svg>';
+    const icon = iconUrl ? faviconImage(iconUrl, 'detail-service-icon', fallback) : fallback.replace(' hidden', '');
+    return `<a class="detail-link-icon" href="${escAttribute(link.url)}" target="_blank" rel="noopener noreferrer" title="${escAttribute(label)}" aria-label="${escAttribute(label)}">${icon}<span class="sr-only">${esc(label)}</span></a>`;
 }
 
 function renderGameDetail(g, container) {
@@ -773,11 +784,9 @@ async function loadWishlist() {
                     (game.currentPrice.cut ? ` · -${game.currentPrice.cut}%` : '');
                 price.title = `Lowest price across your included stores (normally ${formatWishlistPrice(game.currentPrice.regularAmount, game.currentPrice.currency)})`;
             } else {
-                price.textContent = game.dealUrl ? 'Check prices on IsThereAnyDeal' : 'No price available';
+                price.textContent = game.dealUrl ? '' : 'No price available';
                 if (game.dealUrl) {
-                    price.href = game.dealUrl;
-                    price.target = '_blank';
-                    price.rel = 'noreferrer';
+                    price.hidden = true;
                 }
             }
             if (game.storePrices?.length) {
@@ -834,7 +843,7 @@ async function loadWishlist() {
             itad.rel = 'noreferrer';
             itad.title = 'View on IsThereAnyDeal';
             itad.setAttribute('aria-label', `View ${game.name} on IsThereAnyDeal`);
-            itad.innerHTML = faviconImage('https://isthereanydeal.com/favicon.ico', 'wishlist-itad-icon', '<span class="detail-link-fallback" hidden aria-hidden="true">&#8599;</span>');
+            itad.innerHTML = `<svg class="wishlist-itad-icon" viewBox="0 0 24 24" aria-hidden="true">${ITAD_ICON}</svg>`;
             row.append(dragHandle, open, owned, price, itad, dealIndicator, remove);
             list.append(row);
         }
