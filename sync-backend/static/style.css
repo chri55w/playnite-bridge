@@ -613,6 +613,8 @@ body {
 .wishlist-game-cover-missing { background: linear-gradient(135deg, var(--surface-active), var(--surface)); }
 .wishlist-game-main { min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
 .wishlist-game-main strong { display: block; color: var(--text-bright); font-size: 14px; }
+.wishlist-owned { display: inline-grid; place-items: center; margin-top: 5px; color: var(--red); }
+.wishlist-owned svg { width: 15px; height: 15px; fill: currentColor; }
 .wishlist-game-main:hover strong { color: var(--accent); }
 .wishlist-game-meta { display: block; margin-top: 5px; color: var(--text-dim); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wishlist-game-price { color: var(--cyan); font-size: 12px; text-align: right; text-decoration: none; }

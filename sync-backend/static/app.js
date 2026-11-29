@@ -722,6 +722,14 @@ async function loadWishlist() {
             metadata.textContent = [game.releaseDate?.slice(0, 4), ...(game.genres || []).slice(0, 3)]
                 .filter(Boolean).join(' · ') || 'View game details';
             open.append(title, metadata);
+            if (game.owned) {
+                const owned = document.createElement('span');
+                owned.className = 'wishlist-owned';
+                owned.title = 'In your library';
+                owned.setAttribute('aria-label', 'In your library');
+                owned.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4V4m2 2v12h12V6H6m2 2h8v2H8V8m0 4h8v2H8v-2Z"/></svg>';
+                open.append(owned);
+            }
             const price = document.createElement(game.storePrices?.length ? 'div' : game.currentPrice?.url ? 'a' : 'span');
             price.className = 'wishlist-game-price';
             if (!game.storePrices?.length && game.currentPrice?.url) {

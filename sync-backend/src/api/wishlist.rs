@@ -289,6 +289,8 @@ struct WishlistGame {
     store_prices: Vec<WishlistPrice>,
     #[serde(default)]
     lowest_price: Option<WishlistPrice>,
+    #[serde(default)]
+    owned: bool,
 }
 
 impl Catalog {
@@ -456,6 +458,7 @@ impl Catalog {
             current_price: None,
             store_prices: Vec::new(),
             lowest_price: None,
+            owned: false,
         })
     }
 
@@ -740,6 +743,19 @@ async fn list(State(state): State<AppState>) -> AppResult<Json<Vec<WishlistGame>
         .map(|row| serde_json::from_str(row))
         .collect::<Result<_, _>>()
         .map_err(|_| AppError::Internal("Could not read saved wishlist games.".into()))?;
+    let owned_steam_ids: std::collections::HashSet<u32> = state
+        .db
+        .lock()
+        .unwrap()
+        .prepare("SELECT game_id FROM games WHERE canonical_key LIKE 'steam:%'")?
+        .query_map([], |row| row.get::<_, String>(0))?
+        .filter_map(Result::ok)
+        .filter_map(|id| id.parse().ok())
+        .collect();
+    for game in &mut games {
+        game.owned = steam_app_id(game.steam_url.as_deref())
+            .is_some_and(|id| owned_steam_ids.contains(&id));
+    }
     let allowed_shops = allowed_shop_ids(&state.db)?;
     state
         .wishlist_catalog
