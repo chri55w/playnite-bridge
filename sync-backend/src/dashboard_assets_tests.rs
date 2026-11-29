@@ -143,6 +143,8 @@ fn wishlist_ships_import_ordering_and_multiple_store_prices() {
     assert!(DASHBOARD_JS.contains("game.storePrices?.[0] || game.currentPrice"));
     assert!(DASHBOARD_JS.contains("row.append(dragHandle, open, owned, price"));
     assert!(DASHBOARD_CSS.contains(".wishlist-owned-slot { display: grid; width: 36px;"));
+    assert!(DASHBOARD_JS.contains("https://isthereanydeal.com/search/?q="));
+    assert!(DASHBOARD_CSS.contains(".wishlist-itad-link { display: grid;"));
     assert!(DASHBOARD_CSS.contains(".wishlist-deal-historic"));
     assert!(DASHBOARD_HTML.contains("Within 15% of low"));
     assert!(DASHBOARD_CSS.contains("flex-direction: column"));

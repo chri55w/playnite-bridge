@@ -760,10 +760,10 @@ async function loadWishlist() {
                 owned.setAttribute('aria-label', 'In your library');
                 owned.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4V4m2 2v12h12V6H6m2 2h8v2H8V8m0 4h8v2H8v-2Z"/></svg>';
             }
-            const price = document.createElement(game.storePrices?.length ? 'div' : game.currentPrice?.url ? 'a' : 'span');
+            const price = document.createElement(game.storePrices?.length ? 'div' : (game.currentPrice?.url || game.dealUrl) ? 'a' : 'span');
             price.className = 'wishlist-game-price';
-            if (!game.storePrices?.length && game.currentPrice?.url) {
-                price.href = game.currentPrice.url;
+            if (!game.storePrices?.length && (game.currentPrice?.url || game.dealUrl)) {
+                price.href = game.currentPrice?.url || game.dealUrl;
                 price.target = '_blank';
                 price.rel = 'noreferrer';
             }
@@ -827,7 +827,15 @@ async function loadWishlist() {
                 dealIndicator.setAttribute('aria-label', label);
                 dealIndicator.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${DEAL_ICONS[kind]}</svg>`;
             }
-            row.append(dragHandle, open, owned, price, dealIndicator, remove);
+            const itad = document.createElement('a');
+            itad.className = 'wishlist-itad-link';
+            itad.href = game.dealUrl || `https://isthereanydeal.com/search/?q=${encodeURIComponent(game.name)}`;
+            itad.target = '_blank';
+            itad.rel = 'noreferrer';
+            itad.title = 'View on IsThereAnyDeal';
+            itad.setAttribute('aria-label', `View ${game.name} on IsThereAnyDeal`);
+            itad.innerHTML = faviconImage('https://isthereanydeal.com/favicon.ico', 'wishlist-itad-icon', '<span class="detail-link-fallback" hidden aria-hidden="true">&#8599;</span>');
+            row.append(dragHandle, open, owned, price, itad, dealIndicator, remove);
             list.append(row);
         }
         applyWishlistFilters();
