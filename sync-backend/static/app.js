@@ -429,20 +429,57 @@ function detailFilterChip(type, value) {
     return `<button class="detail-chip" type="button" data-library-filter="${type}" data-library-value="${escAttribute(value)}">${esc(value)}</button>`;
 }
 
+const SERVICE_ICON_URLS = {
+    steam: 'https://store.steampowered.com/favicon.ico',
+    hltb: 'https://howlongtobeat.com/favicon.ico',
+    itad: 'https://isthereanydeal.com/favicon.ico',
+    igdb: 'https://www.igdb.com/favicon.ico',
+};
+
+const STORE_ICON_URLS = {
+    steam: 'https://store.steampowered.com/favicon.ico',
+    'gog.com': 'https://www.gog.com/favicon.ico',
+    gog: 'https://www.gog.com/favicon.ico',
+    'epic games store': 'https://store.epicgames.com/favicon.ico',
+    epic: 'https://store.epicgames.com/favicon.ico',
+    'humble bundle': 'https://www.humblebundle.com/favicon.ico',
+    humble: 'https://www.humblebundle.com/favicon.ico',
+    fanatical: 'https://www.fanatical.com/favicon.ico',
+    'green man gaming': 'https://www.greenmangaming.com/favicon.ico',
+    gamesplanet: 'https://us.gamesplanet.com/favicon.ico',
+    gamersgate: 'https://www.gamersgate.com/favicon.ico',
+    'microsoft store': 'https://www.microsoft.com/favicon.ico',
+    xbox: 'https://www.xbox.com/favicon.ico',
+    'ea app': 'https://www.ea.com/favicon.ico',
+    ea: 'https://www.ea.com/favicon.ico',
+    ubisoft: 'https://store.ubisoft.com/favicon.ico',
+};
+
+function serviceIconUrl(url) {
+    const host = new URL(url).hostname.toLowerCase();
+    if (host.includes('steampowered.com')) return SERVICE_ICON_URLS.steam;
+    if (host.includes('howlongtobeat.com')) return SERVICE_ICON_URLS.hltb;
+    if (host.includes('isthereanydeal.com')) return SERVICE_ICON_URLS.itad;
+    if (host.includes('igdb.com')) return SERVICE_ICON_URLS.igdb;
+    return `${new URL(url).origin}/favicon.ico`;
+}
+
+function storeIconUrl(shop) {
+    return STORE_ICON_URLS[shop.trim().toLowerCase()] || null;
+}
+
+function faviconImage(url, className, fallback = '') {
+    const failureHandler = fallback
+        ? ' onerror="this.hidden=true;this.nextElementSibling.hidden=false"'
+        : '';
+    return `<img class="${className}" src="${escAttribute(url)}" alt="" aria-hidden="true" loading="lazy"${failureHandler}>${fallback}`;
+}
+
 function gameLinkIcon(link) {
-    const host = new URL(link.url).hostname.toLowerCase();
-    const icon = host.includes('steampowered.com')
-        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="16" cy="8" r="4"/><circle cx="8" cy="16" r="2"/><path d="m9.5 14.5 3.7-3.7"/></svg>'
-        : host.includes('howlongtobeat.com')
-            ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 3h6"/></svg>'
-            : host.includes('isthereanydeal.com')
-                ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12 12 3h7l2 2v7l-9 9L3 12Z"/><circle cx="16" cy="8" r="1"/></svg>'
-                : host.includes('igdb.com')
-                    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 10v6m0-9h.01"/></svg>'
-                    : null;
-    if (!icon) return `<a class="detail-link-text" href="${escAttribute(link.url)}" target="_blank" rel="noopener noreferrer">${esc(link.name || link.url)}</a>`;
-    const label = link.name || host;
-    return `<a class="detail-link-icon" href="${escAttribute(link.url)}" target="_blank" rel="noopener noreferrer" title="${escAttribute(label)}" aria-label="${escAttribute(label)}">${icon}<span class="sr-only">${esc(label)}</span></a>`;
+    const url = new URL(link.url);
+    const label = link.name || url.hostname;
+    const fallback = '<span class="detail-link-fallback" hidden aria-hidden="true">↗</span>';
+    return `<a class="detail-link-icon" href="${escAttribute(link.url)}" target="_blank" rel="noopener noreferrer" title="${escAttribute(label)}" aria-label="${escAttribute(label)}">${faviconImage(serviceIconUrl(link.url), 'detail-service-icon', fallback)}<span class="sr-only">${esc(label)}</span></a>`;
 }
 
 function renderGameDetail(g, container) {
@@ -529,13 +566,26 @@ document.getElementById('game-detail').addEventListener('click', async event => 
 
 const wishlistUrl = document.getElementById('wishlist-url');
 const wishlistStatus = document.getElementById('wishlist-status');
+const wishlistDialogStatus = document.getElementById('wishlist-dialog-status');
 const wishlistPreview = document.getElementById('wishlist-preview');
 const wishlistSave = document.getElementById('wishlist-save');
 let pendingWishlistGame = null;
 
-document.getElementById('wishlist-add-button').addEventListener('click', () => {
+function openWishlistDialog(mode) {
     document.getElementById('wishlist-import').hidden = false;
+    document.getElementById('wishlist-dialog-title').textContent = mode === 'import' ? 'Import wishlist' : 'Add game';
+    document.getElementById('wishlist-url-label').textContent = mode === 'import' ? 'Wishlist link' : 'IGDB or Steam game link';
+    document.getElementById('wishlist-preview-button').hidden = mode === 'import';
+    document.getElementById('wishlist-import-provider-row').hidden = mode !== 'import';
+    wishlistPreview.hidden = true;
+    wishlistDialogStatus.textContent = '';
     wishlistUrl.focus();
+}
+document.getElementById('wishlist-add-button').addEventListener('click', () => {
+    openWishlistDialog('add');
+});
+document.getElementById('wishlist-import-button').addEventListener('click', () => {
+    openWishlistDialog('import');
 });
 document.getElementById('wishlist-dialog-close').addEventListener('click', () => {
     document.getElementById('wishlist-import').hidden = true;
@@ -549,7 +599,7 @@ document.getElementById('wishlist-steam-import').addEventListener('click', async
         wishlistStatus.textContent = `Imported ${result.imported} games${result.skipped ? `; skipped ${result.skipped}.` : '.'}`;
         document.getElementById('wishlist-import').hidden = true;
         await loadWishlist();
-    } catch (error) { wishlistStatus.textContent = error.message; }
+    } catch (error) { wishlistDialogStatus.textContent = error.message; }
     finally { button.disabled = false; }
 });
 
@@ -636,7 +686,8 @@ async function loadWishlist() {
                     store.target = '_blank';
                     store.rel = 'noreferrer';
                     store.title = offer.shop;
-                    store.innerHTML = `<span class="store-icon">${esc(offer.shop.slice(0, 1))}</span><span>${formatWishlistPrice(offer.amount, offer.currency)}</span>`;
+                    const iconUrl = storeIconUrl(offer.shop);
+                    store.innerHTML = `${iconUrl ? faviconImage(iconUrl, 'store-icon') : '<span class="store-icon store-icon-fallback" aria-hidden="true">&#128722;</span>'}<span>${formatWishlistPrice(offer.amount, offer.currency)}</span>`;
                     price.append(store);
                 }
                 if (game.lowestPrice) {
@@ -680,7 +731,7 @@ function formatWishlistPrice(amount, currency) {
 wishlistUrl.addEventListener('input', () => {
     pendingWishlistGame = null;
     wishlistPreview.hidden = true;
-    wishlistStatus.textContent = '';
+    wishlistDialogStatus.textContent = '';
 });
 
 document.getElementById('wishlist-import').addEventListener('submit', async event => {
@@ -691,16 +742,16 @@ document.getElementById('wishlist-import').addEventListener('submit', async even
     button.disabled = true;
     wishlistPreview.hidden = true;
     pendingWishlistGame = null;
-    wishlistStatus.textContent = 'Looking up game…';
+    wishlistDialogStatus.textContent = 'Looking up game…';
     try {
         const game = await api('/wishlist/preview', { method: 'POST', body: JSON.stringify({ url }) });
         if (url !== wishlistUrl.value.trim()) return;
         pendingWishlistGame = { url, expectedId: game.id };
         renderGameDetail(game, document.getElementById('wishlist-preview-game'));
         wishlistPreview.hidden = false;
-        wishlistStatus.textContent = '';
+        wishlistDialogStatus.textContent = '';
     } catch (error) {
-        if (url === wishlistUrl.value.trim()) wishlistStatus.textContent = error.message;
+        if (url === wishlistUrl.value.trim()) wishlistDialogStatus.textContent = error.message;
     } finally {
         button.disabled = false;
     }
@@ -717,10 +768,10 @@ wishlistSave.addEventListener('click', async () => {
         pendingWishlistGame = null;
         wishlistPreview.hidden = true;
         wishlistUrl.value = '';
-        wishlistStatus.textContent = 'Saved to wishlist.';
+        wishlistDialogStatus.textContent = 'Saved to wishlist.';
         await loadWishlist();
     } catch (error) {
-        wishlistStatus.textContent = error.message;
+        wishlistDialogStatus.textContent = error.message;
     } finally {
         wishlistSave.disabled = false;
         wishlistUrl.disabled = false;

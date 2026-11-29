@@ -734,24 +734,26 @@ async fn import_steam_wishlist(
             .wishlist_catalog
             .client
             .get(url)
+            .header("User-Agent", "Playnite Bridge wishlist importer/1.0")
+            .header("Accept", "application/json, text/javascript, */*; q=0.01")
             .send()
             .await
             .map_err(|_| {
                 AppError::BadRequest(
-                    "Steam wishlist could not be loaded. It must be public.".into(),
+                    "Steam wishlist could not be loaded. Steam may have blocked this server or changed its wishlist endpoint.".into(),
                 )
             })?
             .error_for_status()
             .map_err(|_| {
                 AppError::BadRequest(
-                    "Steam wishlist could not be loaded. It must be public.".into(),
+                    "Steam wishlist could not be loaded. Steam may have blocked this server or changed its wishlist endpoint.".into(),
                 )
             })?
             .json()
             .await
             .map_err(|_| {
                 AppError::BadRequest(
-                    "Steam wishlist could not be loaded. It must be public.".into(),
+                    "Steam wishlist returned an invalid response. Steam may have changed its wishlist endpoint.".into(),
                 )
             })?;
         let apps = entries.as_object().ok_or_else(|| {

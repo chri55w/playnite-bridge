@@ -123,7 +123,10 @@ fn wishlist_ships_import_ordering_and_multiple_store_prices() {
     assert!(DASHBOARD_JS.contains("/wishlist/import-steam"));
     assert!(DASHBOARD_JS.contains("/wishlist/order"));
     assert!(DASHBOARD_JS.contains("game.storePrices.slice(0, 3)"));
+    assert!(DASHBOARD_JS.contains("function storeIconUrl(shop)"));
+    assert!(DASHBOARD_JS.contains("store-icon-fallback"));
     assert!(DASHBOARD_JS.contains("wishlist-lowest-price"));
+    assert!(DASHBOARD_CSS.contains("flex-direction: column"));
     assert!(DASHBOARD_CSS.contains(".wishlist-dialog-card {"));
 }
 
@@ -136,6 +139,9 @@ fn game_detail_ships_richer_metadata_and_navigation_controls() {
     assert!(DASHBOARD_JS.contains("data-library-filter"));
     assert!(DASHBOARD_JS.contains("await loadGameFilterOptions();"));
     assert!(DASHBOARD_JS.contains("gameLinkIcon(link)"));
+    assert!(DASHBOARD_JS.contains("function serviceIconUrl(url)"));
+    assert!(DASHBOARD_JS.contains("detail-service-icon"));
+    assert!(DASHBOARD_JS.contains("detail-link-fallback"));
     assert!(DASHBOARD_JS.contains("hltb-progress"));
     assert!(DASHBOARD_CSS.contains(".game-detail-hero {"));
     assert!(DASHBOARD_CSS.contains(".detail-chip {"));
