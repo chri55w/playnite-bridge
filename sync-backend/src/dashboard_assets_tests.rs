@@ -134,8 +134,8 @@ fn wishlist_ships_import_ordering_and_multiple_store_prices() {
     assert!(DASHBOARD_JS.contains("wishlist-search-meta"));
     assert!(DASHBOARD_CSS.contains(".wishlist-search-result { display: flex;"));
     assert!(DASHBOARD_JS.contains("game.storePrices.slice(0, 3)"));
-    assert!(DASHBOARD_JS.contains("function storeIconUrl(shop)"));
-    assert!(DASHBOARD_JS.contains("store-icon-fallback"));
+    assert!(DASHBOARD_JS.contains("function iconForStore(shop)"));
+    assert!(DASHBOARD_JS.contains("function renderIcon(url, className)"));
     assert!(DASHBOARD_JS.contains("wishlist-lowest-price"));
     assert!(DASHBOARD_JS.contains("const DEAL_ICONS"));
     assert!(DASHBOARD_JS.contains("function wishlistDeal(game)"));
@@ -150,6 +150,9 @@ fn wishlist_ships_import_ordering_and_multiple_store_prices() {
     assert!(DASHBOARD_JS.contains("icons/instagram.svg"));
     assert!(DASHBOARD_JS.contains("icons/epicgames.svg"));
     assert!(DASHBOARD_JS.contains("icons/fandom.svg"));
+    assert!(DASHBOARD_JS.contains("function iconForUrl(url)"));
+    assert!(DASHBOARD_JS.contains("function iconForStore(shop)"));
+    assert!(DASHBOARD_JS.contains("function renderIcon(url, className)"));
     assert!(DASHBOARD_CSS.contains(".wishlist-deal-historic"));
     assert!(DASHBOARD_HTML.contains("Within 15% of low"));
     assert!(DASHBOARD_CSS.contains("flex-direction: column"));
@@ -170,9 +173,9 @@ fn game_detail_ships_richer_metadata_and_navigation_controls() {
     assert!(DASHBOARD_JS.contains("data-library-filter"));
     assert!(DASHBOARD_JS.contains("await loadGameFilterOptions();"));
     assert!(DASHBOARD_JS.contains("gameLinkIcon(link)"));
-    assert!(DASHBOARD_JS.contains("function serviceIconUrl(url)"));
+    assert!(DASHBOARD_JS.contains("function iconForUrl(url)"));
     assert!(DASHBOARD_JS.contains("detail-service-icon"));
-    assert!(DASHBOARD_JS.contains("detail-link-fallback"));
+    assert!(DASHBOARD_JS.contains("DEFAULT_ICON"));
     assert!(DASHBOARD_JS.contains("hltb-progress"));
     assert!(DASHBOARD_CSS.contains(".game-detail-hero {"));
     assert!(DASHBOARD_CSS.contains(".detail-chip {"));

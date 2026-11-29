@@ -465,7 +465,9 @@ const STORE_ICON_URLS = {
     'ubisoft store': 'https://store.ubisoft.com/favicon.ico',
 };
 
-function serviceIconUrl(url) {
+const DEFAULT_ICON = '<svg class="icon-fallback" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m6.9 9h-3.02a15.7 15.7 0 0 0-1.3-5.04A8.03 8.03 0 0 1 18.9 11M12 4c.83 1.2 1.44 2.52 1.8 4H10.2c.36-1.48.97-2.8 1.8-4M9.42 5.96A15.7 15.7 0 0 0 8.12 11H5.1a8.03 8.03 0 0 1 4.32-5.04M5.1 13h3.02a15.7 15.7 0 0 0 1.3 5.04A8.03 8.03 0 0 1 5.1 13m6.9 7c-.83-1.2-1.44-2.52-1.8-4h3.6c-.36 1.48-.97 2.8-1.8 4m2.58-1.96A15.7 15.7 0 0 0 15.88 13h3.02a8.03 8.03 0 0 1-4.32 5.04M10 13h4c-.08 1.1-.3 2.12-.6 3h-2.8c-.3-.88-.52-1.9-.6-3m0-2c.08-1.1.3-2.12.6-3h2.8c.3.88.52 1.9.6 3z"/></svg>';
+
+function iconForUrl(url) {
     const host = new URL(url).hostname.toLowerCase();
     if (host.includes('steampowered.com')) return SERVICE_ICON_URLS.steam;
     if (host.includes('howlongtobeat.com')) return SERVICE_ICON_URLS.hltb;
@@ -478,7 +480,7 @@ function serviceIconUrl(url) {
     return null;
 }
 
-function storeIconUrl(shop) {
+function iconForStore(shop) {
     return STORE_ICON_URLS[shop.trim().toLowerCase()] || null;
 }
 
@@ -505,12 +507,16 @@ function faviconImage(url, className, fallback = '') {
     return `<img class="${className}" src="${escAttribute(url)}" alt="" aria-hidden="true" loading="lazy"${failureHandler}>${fallback}`;
 }
 
+function renderIcon(url, className) {
+    const fallback = DEFAULT_ICON.replace('icon-fallback', `${className} icon-fallback`).replace('<svg ', '<svg hidden ');
+    return url ? faviconImage(url, className, fallback) : fallback.replace(' hidden', '');
+}
+
 function gameLinkIcon(link) {
     const url = new URL(link.url);
     const label = link.name || url.hostname;
-    const iconUrl = serviceIconUrl(link.url);
-    const fallback = '<svg class="detail-link-fallback" viewBox="0 0 24 24" hidden aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m6.9 9h-3.02a15.7 15.7 0 0 0-1.3-5.04A8.03 8.03 0 0 1 18.9 11M12 4c.83 1.2 1.44 2.52 1.8 4H10.2c.36-1.48.97-2.8 1.8-4M9.42 5.96A15.7 15.7 0 0 0 8.12 11H5.1a8.03 8.03 0 0 1 4.32-5.04M5.1 13h3.02a15.7 15.7 0 0 0 1.3 5.04A8.03 8.03 0 0 1 5.1 13m6.9 7c-.83-1.2-1.44-2.52-1.8-4h3.6c-.36 1.48-.97 2.8-1.8 4m2.58-1.96A15.7 15.7 0 0 0 15.88 13h3.02a8.03 8.03 0 0 1-4.32 5.04M10 13h4c-.08 1.1-.3 2.12-.6 3h-2.8c-.3-.88-.52-1.9-.6-3m0-2c.08-1.1.3-2.12.6-3h2.8c.3.88.52 1.9.6 3z"/></svg>';
-    const icon = iconUrl ? faviconImage(iconUrl, 'detail-service-icon', fallback) : fallback.replace(' hidden', '');
+    const iconUrl = iconForUrl(link.url);
+    const icon = renderIcon(iconUrl, 'detail-service-icon');
     return `<a class="detail-link-icon" href="${escAttribute(link.url)}" target="_blank" rel="noopener noreferrer" title="${escAttribute(label)}" aria-label="${escAttribute(label)}">${icon}<span class="sr-only">${esc(label)}</span></a>`;
 }
 
@@ -799,8 +805,8 @@ async function loadWishlist() {
                     store.target = '_blank';
                     store.rel = 'noreferrer';
                     store.title = offer.shop;
-                    const iconUrl = storeIconUrl(offer.shop);
-                    store.innerHTML = `${iconUrl ? faviconImage(iconUrl, 'store-icon') : '<span class="store-icon store-icon-fallback" aria-hidden="true">&#128722;</span>'}<span>${formatWishlistPrice(offer.amount, offer.currency)}</span>`;
+                    const iconUrl = iconForStore(offer.shop);
+                    store.innerHTML = `${renderIcon(iconUrl, 'store-icon')}<span>${formatWishlistPrice(offer.amount, offer.currency)}</span>`;
                     price.append(store);
                 }
                 if (game.lowestPrice) {

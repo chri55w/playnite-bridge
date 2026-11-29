@@ -559,8 +559,10 @@ body {
 .detail-chip:hover { border-color: var(--cyan); background: rgba(34,211,238,.18); }
 .detail-link-icon { display: inline-grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--cyan); }
 .detail-link-icon:hover { border-color: var(--cyan); background: var(--cyan-soft); }
+.detail-link-text { padding: 5px 9px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-dim); font-size: 11px; line-height: 18px; text-decoration: none; }
+.detail-link-text:hover { border-color: var(--cyan); background: var(--cyan-soft); color: var(--cyan); }
 .detail-service-icon { display: block; width: 18px; height: 18px; object-fit: contain; }
-.detail-link-fallback { display: block; width: 18px; height: 18px; fill: currentColor; }
+.icon-fallback { display: block; width: 18px; height: 18px; fill: currentColor; }
 .hltb-detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
 .hltb-detail > div { padding: 11px 13px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .hltb-detail .hltb-progress { grid-column: 1 / -1; }
