@@ -163,6 +163,8 @@ Now the Xbox/Legion/ROG button opens Playnite in fullscreen. To remove: click Un
 
 See the [Docker deployment guide](deploy/docker/README.md).
 
+For [Homepage](https://gethomepage.dev/), see the [custom API widget example](deploy/homepage/services.example.yaml). Add it to Homepage's `services.yaml` and replace the URLs; the API address must be reachable from the Homepage container, and the icon URL must be reachable from your browser.
+
 ## Wishlist
 
 Add a `[wishlist]` section to the sync server's active TOML config and restart the server.

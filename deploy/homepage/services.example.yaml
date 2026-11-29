@@ -1,0 +1,27 @@
+# Add this group to Homepage's services.yaml, or move the service into an existing group.
+# Replace both URLs. The API URL must be reachable from the Homepage container.
+- Games:
+    - Playnite Bridge:
+        href: https://playnite.example.com
+        icon: https://playnite.example.com/favicon.png
+        description: Game library and sync
+        widget:
+          type: customapi
+          url: http://playnite-bridge:19822/api/dashboard/overview
+          refreshInterval: 60000
+          mappings:
+            - field: totalGames
+              label: Games
+              format: number
+            - field: wishlistCount
+              label: Wishlist
+              format: number
+            - field: totalPlaytimeHours
+              label: Hours played
+              format: float
+            - field: totalClients
+              label: Clients
+              format: number
+            - field: unsyncableGames
+              label: Unsyncable
+              format: number
