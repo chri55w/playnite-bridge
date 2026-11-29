@@ -183,7 +183,14 @@ struct SteamMatch {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct WishlistSearchResult { name: String, url: String, cover_url: Option<String>, release_year: Option<String> }
+struct WishlistSearchResult {
+    name: String,
+    url: String,
+    cover_url: Option<String>,
+    release_year: Option<String>,
+    genres: Vec<String>,
+    platforms: Vec<String>,
+}
 
 #[derive(Deserialize)]
 struct DealLookup {
@@ -473,6 +480,8 @@ impl Catalog {
             url: format!("https://www.igdb.com/games/{}", game.slug),
             cover_url: game.cover.filter(|cover| valid_slug(&cover.image_id)).map(|cover| format!("https://images.igdb.com/igdb/image/upload/t_cover_small/{}.jpg", cover.image_id)),
             release_year: game.first_release_date.and_then(|value| chrono::DateTime::from_timestamp(value, 0)).map(|date| date.format("%Y").to_string()),
+            genres: game.genres.into_iter().map(|genre| genre.name).take(3).collect(),
+            platforms: game.platforms.into_iter().map(|platform| platform.name).take(2).collect(),
         }).collect())
     }
 

@@ -127,6 +127,11 @@ fn wishlist_ships_import_ordering_and_multiple_store_prices() {
     assert!(DASHBOARD_JS.contains("/wishlist/import-steam"));
     assert!(DASHBOARD_JS.contains("wishlist-import-progress"));
     assert!(DASHBOARD_JS.contains("/wishlist/order"));
+    assert!(DASHBOARD_JS.contains("const setDropTarget = target"));
+    assert!(DASHBOARD_CSS.contains(".wishlist-game.drop-before::before"));
+    assert!(DASHBOARD_JS.contains("wishlist-search-cover"));
+    assert!(DASHBOARD_JS.contains("wishlist-search-meta"));
+    assert!(DASHBOARD_CSS.contains(".wishlist-search-result { display: flex;"));
     assert!(DASHBOARD_JS.contains("game.storePrices.slice(0, 3)"));
     assert!(DASHBOARD_JS.contains("function storeIconUrl(shop)"));
     assert!(DASHBOARD_JS.contains("store-icon-fallback"));

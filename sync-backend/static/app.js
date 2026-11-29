@@ -693,10 +693,24 @@ async function loadWishlist() {
             row.dataset.wishlistId = game.id;
             row.dataset.wishlistName = game.name.toLowerCase();
             row.dataset.releaseDate = game.releaseDate || '';
-            row.addEventListener('dragstart', () => row.classList.add('dragging'));
+            const setDropTarget = target => {
+                list.querySelectorAll('.drop-before').forEach(item => item.classList.toggle('drop-before', item === target));
+            };
+            row.addEventListener('dragstart', event => {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', String(game.id));
+                row.classList.add('dragging');
+            });
             row.addEventListener('dragend', () => { row.classList.remove('dragging'); list.querySelectorAll('.drop-before').forEach(item => item.classList.remove('drop-before')); });
-            row.addEventListener('dragover', event => { event.preventDefault(); if (list.querySelector('.wishlist-game.dragging') !== row) row.classList.add('drop-before'); });
-            row.addEventListener('dragleave', () => row.classList.remove('drop-before'));
+            row.addEventListener('dragenter', event => {
+                event.preventDefault();
+                if (list.querySelector('.wishlist-game.dragging') !== row) setDropTarget(row);
+            });
+            row.addEventListener('dragover', event => {
+                event.preventDefault();
+                event.dataTransfer.dropEffect = 'move';
+                if (list.querySelector('.wishlist-game.dragging') !== row) setDropTarget(row);
+            });
             row.addEventListener('drop', async event => {
                 event.preventDefault();
                 const dragged = list.querySelector('.wishlist-game.dragging');
@@ -852,8 +866,31 @@ wishlistUrl.addEventListener('input', () => {
             if (term !== wishlistUrl.value.trim()) return;
             wishlistSearchResults.replaceChildren();
             for (const result of results) {
-                const button = document.createElement('button'); button.type = 'button'; button.className = 'wishlist-search-result';
-                button.textContent = `${result.name}${result.releaseYear ? ` (${result.releaseYear})` : ''}`;
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'wishlist-search-result';
+                if (result.coverUrl) {
+                    const cover = document.createElement('img');
+                    cover.className = 'wishlist-search-cover';
+                    cover.src = result.coverUrl;
+                    cover.alt = '';
+                    cover.loading = 'lazy';
+                    button.append(cover);
+                } else {
+                    const cover = document.createElement('span');
+                    cover.className = 'wishlist-search-cover wishlist-search-cover-missing';
+                    cover.setAttribute('aria-hidden', 'true');
+                    button.append(cover);
+                }
+                const details = document.createElement('span');
+                details.className = 'wishlist-search-details';
+                const title = document.createElement('strong');
+                title.textContent = result.name;
+                const metadata = document.createElement('span');
+                metadata.className = 'wishlist-search-meta';
+                metadata.textContent = [result.releaseYear, ...(result.genres || []).slice(0, 2), ...(result.platforms || []).slice(0, 1)].filter(Boolean).join(' Â· ');
+                details.append(title, metadata);
+                button.append(details);
                 button.addEventListener('click', () => { wishlistUrl.value = result.url; wishlistSearchResults.hidden = true; document.getElementById('wishlist-import').requestSubmit(); });
                 wishlistSearchResults.append(button);
             }
