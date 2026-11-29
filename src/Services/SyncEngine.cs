@@ -20,7 +20,7 @@ namespace PlayniteBridge.Services
         private readonly GameSerializationService _serializer;
         private readonly CollectionResolver _resolver;
         private readonly Func<string> _getPluginDataPath;
-        private readonly Func<DateTime?, bool> _howLongToBeatChanged;
+        private readonly Func<IDictionary<Guid, long>> _getHowLongToBeatCacheFileVersions;
         private readonly object _syncLock = new object();
         private volatile bool _isSyncing;
         internal volatile bool IsApplyingPull;
@@ -32,7 +32,7 @@ namespace PlayniteBridge.Services
 
         public SyncEngine(IPlayniteAPI api, SyncClient client, SyncState state,
             GameSerializationService serializer, CollectionResolver resolver,
-            Func<string> getPluginDataPath, Func<DateTime?, bool> howLongToBeatChanged = null)
+            Func<string> getPluginDataPath, Func<IDictionary<Guid, long>> getHowLongToBeatCacheFileVersions = null)
         {
             _api = api;
             _client = client;
@@ -40,7 +40,7 @@ namespace PlayniteBridge.Services
             _serializer = serializer;
             _resolver = resolver;
             _getPluginDataPath = getPluginDataPath;
-            _howLongToBeatChanged = howLongToBeatChanged;
+            _getHowLongToBeatCacheFileVersions = getHowLongToBeatCacheFileVersions;
         }
 
         /// <summary>Check commands, then push diff, then pull diff.</summary>
@@ -231,9 +231,16 @@ namespace PlayniteBridge.Services
             }
 
             // Collect games with canonical keys, changed since cursor
-            var refreshHowLongToBeat = _howLongToBeatChanged != null && _howLongToBeatChanged(since);
+            var hltbCacheFileVersions = _getHowLongToBeatCacheFileVersions == null
+                ? new Dictionary<Guid, long>()
+                : new Dictionary<Guid, long>(_getHowLongToBeatCacheFileVersions());
+            var syncedHltbCacheFileVersions = _state.HltbCacheFileVersions ?? new Dictionary<string, long>();
+            var hltbChangedGameIds = new HashSet<Guid>(hltbCacheFileVersions
+                .Where(pair => !syncedHltbCacheFileVersions.ContainsKey(pair.Key.ToString())
+                    || syncedHltbCacheFileVersions[pair.Key.ToString()] != pair.Value)
+                .Select(pair => pair.Key));
             var allGames = _api.Database.Games
-                .Where(g => refreshHowLongToBeat || since == null || g.Modified == null || g.Modified.Value.ToUniversalTime() > since)
+                .Where(g => hltbChangedGameIds.Contains(g.Id) || since == null || g.Modified == null || g.Modified.Value.ToUniversalTime() > since)
                 .ToList();
 
             var games = allGames.Where(g => HasCanonicalKey(g)).ToList();
@@ -246,6 +253,7 @@ namespace PlayniteBridge.Services
                 else
                     Logger.Info("No games to push");
                 result.GamesSkipped = skippedCount;
+                SaveHltbCacheFileVersions(hltbCacheFileVersions);
                 return result;
             }
 
@@ -281,7 +289,16 @@ namespace PlayniteBridge.Services
                 _state.Save();
             }
 
+            if (result.Success) SaveHltbCacheFileVersions(hltbCacheFileVersions);
+
             return result;
+        }
+
+        private void SaveHltbCacheFileVersions(IDictionary<Guid, long> versions)
+        {
+            if (_getHowLongToBeatCacheFileVersions == null) return;
+            _state.HltbCacheFileVersions = versions.ToDictionary(pair => pair.Key.ToString(), pair => pair.Value);
+            _state.Save();
         }
 
         private SyncResult PullChanges()

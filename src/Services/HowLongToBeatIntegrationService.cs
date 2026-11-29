@@ -15,6 +15,7 @@ namespace PlayniteBridge.Services
         private const string ExtensionId = "e08cd51f-9c9a-4ee3-a094-fde03b55492f";
         private readonly string _directory;
         private readonly string _path;
+        private readonly string _gamesDirectory;
         private DateTime _loadedAt = DateTime.MinValue;
         private Dictionary<string, object> _byGameId = new Dictionary<string, object>();
 
@@ -22,12 +23,19 @@ namespace PlayniteBridge.Services
         {
             _directory = Path.Combine(extensionsDataPath, ExtensionId);
             _path = Path.Combine(_directory, "HowLongToBeat.json");
+            _gamesDirectory = Path.Combine(_directory, "HowLongToBeat");
         }
 
-        public bool ChangedSince(DateTime? since)
+        internal IDictionary<Guid, long> GetCacheFileVersions()
         {
-            var path = CachePath();
-            return path != null && (since == null || File.GetLastWriteTimeUtc(path) > since.Value);
+            var versions = new Dictionary<Guid, long>();
+            foreach (var path in CacheFiles())
+            {
+                Guid gameId;
+                if (Guid.TryParse(Path.GetFileNameWithoutExtension(path), out gameId))
+                    versions[gameId] = File.GetLastWriteTimeUtc(path).Ticks;
+            }
+            return versions;
         }
 
         public object Get(Guid gameId)
@@ -62,15 +70,17 @@ namespace PlayniteBridge.Services
 
         private void Load()
         {
-            var path = CachePath();
-            if (path == null) { _byGameId.Clear(); return; }
-            var changed = File.GetLastWriteTimeUtc(path);
-            if (changed <= _loadedAt) return;
+            var changed = CacheLastWriteTimeUtc();
+            if (!changed.HasValue) { _byGameId.Clear(); return; }
+            if (changed.Value <= _loadedAt) return;
             try
             {
-                var root = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.DeserializeObject(File.ReadAllText(path));
                 var found = new Dictionary<string, Dictionary<string, object>>();
-                FindGameEntries(root, found);
+                foreach (var path in CacheFiles())
+                {
+                    var root = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.DeserializeObject(File.ReadAllText(path));
+                    FindGameEntries(root, found);
+                }
                 _byGameId = new Dictionary<string, object>();
                 foreach (var pair in found)
                 {
@@ -78,25 +88,31 @@ namespace PlayniteBridge.Services
                     var parsed = Parse(json, Guid.Parse(pair.Key));
                     if (parsed != null) _byGameId[pair.Key] = parsed;
                 }
-                _loadedAt = changed;
+                _loadedAt = changed.Value;
             }
             catch { _byGameId.Clear(); }
         }
 
-        private string CachePath()
+        private IEnumerable<string> CacheFiles()
         {
-            if (File.Exists(_path)) return _path;
-            if (!Directory.Exists(_directory)) return null;
+            if (File.Exists(_path)) return new[] { _path };
+            if (!Directory.Exists(_gamesDirectory)) return new string[0];
             try
             {
-                foreach (var candidate in Directory.GetFiles(_directory, "*.json"))
-                {
-                    if (Path.GetFileName(candidate).IndexOf("HowLongToBeat", StringComparison.OrdinalIgnoreCase) >= 0)
-                        return candidate;
-                }
+                return Directory.GetFiles(_gamesDirectory, "*.json");
             }
-            catch { }
-            return null;
+            catch { return new string[0]; }
+        }
+
+        private DateTime? CacheLastWriteTimeUtc()
+        {
+            DateTime? changed = null;
+            foreach (var path in CacheFiles())
+            {
+                var time = File.GetLastWriteTimeUtc(path);
+                if (!changed.HasValue || time > changed.Value) changed = time;
+            }
+            return changed;
         }
 
         private static void FindGameEntries(object value, IDictionary<string, Dictionary<string, object>> found)

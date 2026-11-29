@@ -16,6 +16,7 @@ namespace PlayniteBridge.Services
         public string LastPullCursor { get; set; }
         public string LastSyncTime { get; set; }
         public string LastSyncError { get; set; }
+        public System.Collections.Generic.Dictionary<string, long> HltbCacheFileVersions { get; set; }
 
         public bool IsRegistered => !string.IsNullOrEmpty(ClientId) && !string.IsNullOrEmpty(ApiKey);
 
@@ -64,6 +65,7 @@ namespace PlayniteBridge.Services
             LastPullCursor = null;
             LastSyncTime = null;
             LastSyncError = null;
+            HltbCacheFileVersions = null;
             Save();
         }
     }

@@ -205,7 +205,7 @@ namespace PlayniteBridge
                 : _settingsViewModel.Settings.SyncBackendUrl;
             _syncClient = new SyncClient(backendUrl, _syncState.ApiKey ?? "");
             _syncEngine = new SyncEngine(PlayniteApi, _syncClient, _syncState,
-                _serializer, _resolver, () => GetPluginUserDataPath(), _howLongToBeat.ChangedSince)
+                _serializer, _resolver, () => GetPluginUserDataPath(), _howLongToBeat.GetCacheFileVersions)
             {
                 SyncImages = _settingsViewModel.Settings.SyncImages
             };

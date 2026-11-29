@@ -87,13 +87,15 @@ namespace PlayniteBridge.Tests.Services
                 LastPushCursor = "2026-01-01",
                 LastPullCursor = "2026-01-01",
                 LastSyncTime = "2026-01-01",
-                LastSyncError = "error"
+                LastSyncError = "error",
+                HltbCacheFileVersions = new System.Collections.Generic.Dictionary<string, long> { { "game", 123L } }
             };
             state.Clear();
             Assert.That(state.IsRegistered, Is.False);
             Assert.That(state.LastPushCursor, Is.Null);
             Assert.That(state.LastPullCursor, Is.Null);
             Assert.That(state.LastSyncError, Is.Null);
+            Assert.That(state.HltbCacheFileVersions, Is.Null);
         }
 
         [Test]
