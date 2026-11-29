@@ -14,10 +14,63 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/sync/push", post(push))
         .route("/sync/pull", get(pull))
+        .route("/sync/complete", post(complete))
         .route("/sync/status", get(status))
         .route("/sync/commands", get(get_commands))
         .route("/sync/commands/{id}/ack", post(ack_command))
         .route("/admin/resync", post(admin_resync))
+}
+
+async fn complete(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> AppResult<Json<serde_json::Value>> {
+    let auth = headers
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_owned();
+    let db = state.db.clone();
+    tokio::task::spawn_blocking(move || {
+        let client_id = client_id_from_token(&db, &auth).ok_or(AppError::Unauthorized)?;
+        let now = chrono::Utc::now().to_rfc3339();
+        db.lock().unwrap().execute(
+            "UPDATE clients SET last_seen = ?2, last_sync = ?2 WHERE id = ?1",
+            rusqlite::params![client_id, now],
+        )?;
+        Ok::<_, AppError>(())
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))??;
+    Ok(Json(serde_json::json!({ "ok": true })))
+}
+
+#[cfg(test)]
+mod completion_tests {
+    use super::*;
+    use axum::{body::Body, http::{Request, StatusCode}};
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn completion_requires_client_auth_and_updates_timestamps_without_log_entries() {
+        let db = db::open_in_memory().unwrap();
+        db::migrations::run(&db).unwrap();
+        db.lock().unwrap().execute("INSERT INTO clients (id, name, api_key, status, created_at) VALUES ('client', 'Desktop', 'key', 'active', '2020-01-01')", []).unwrap();
+        let state = AppState {
+            db: db.clone(), admin_key: "admin".into(), registration_code: "code".into(),
+            network: NetworkInfo { local_ip: None, tailscale_ip: None, tailscale_hostname: None, port: 19822, connect_url: String::new(), has_tailscale: false },
+            data_dir: Default::default(), wishlist_catalog: crate::api::wishlist::Catalog::new(None).unwrap(),
+        };
+        let router = crate::api::router(state, None);
+        let request = |token: &str| Request::builder().method("POST").uri("/api/sync/complete").header("authorization", format!("Bearer {token}")).body(Body::empty()).unwrap();
+        assert_eq!(router.clone().oneshot(request("bad")).await.unwrap().status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(router.oneshot(request("key")).await.unwrap().status(), StatusCode::OK);
+        let client = db::clients::find_by_id(&db, "client").unwrap().unwrap();
+        assert!(client.last_seen.is_some());
+        assert_eq!(client.last_seen, client.last_sync);
+        let logs: i64 = db.lock().unwrap().query_row("SELECT COUNT(*) FROM sync_log", [], |row| row.get(0)).unwrap();
+        assert_eq!(logs, 0);
+    }
 }
 
 pub fn public_routes() -> Router<AppState> {
@@ -216,8 +269,8 @@ fn push_games(
             |row| row.get(0),
         )?;
         conn.execute(
-            "UPDATE clients SET last_sync = ?2, game_count = ?3 WHERE id = ?1",
-            rusqlite::params![client_id, now, game_count],
+            "UPDATE clients SET game_count = ?2 WHERE id = ?1",
+            rusqlite::params![client_id, game_count],
         )?;
         conn.execute(
             "INSERT INTO sync_log (client_id, entity_type, direction, record_count, status, started_at, completed_at)

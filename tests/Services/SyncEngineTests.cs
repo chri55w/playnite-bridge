@@ -114,6 +114,21 @@ namespace PlayniteBridge.Tests.Services
         }
 
         [Test]
+        public void RunSync_WhenServerUnavailable_ReportsErrorAndKeepsLastSuccess()
+        {
+            var api = Substitute.For<IPlayniteAPI>();
+            var client = new SyncClient("http://127.0.0.1:1", "test-key");
+            var state = new SyncState { ClientId = "c1", ApiKey = "test-key", LastSyncTime = "previous" };
+            var engine = new SyncEngine(api, client, state, new GameSerializationService(), new PlayniteBridge.Helpers.CollectionResolver(), () => ".");
+
+            var result = engine.RunSync();
+
+            Assert.That(result.Success, Is.False);
+            Assert.That(state.LastSyncTime, Is.EqualTo("previous"));
+            Assert.That(state.LastSyncError, Does.Contain("commands"));
+        }
+
+        [Test]
         public void PushSingleGame_WhenNotRegistered_ReturnsFail()
         {
             var api = Substitute.For<IPlayniteAPI>();

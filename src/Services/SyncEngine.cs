@@ -188,20 +188,23 @@ namespace PlayniteBridge.Services
                         _state.LastPullCursor = null;
                         fullResync = true;
                     }
-                    _client.AckCommand(cmd.id);
+                    if (!_client.AckCommand(cmd.id)) throw new InvalidOperationException("Could not acknowledge sync command");
                 }
 
                 // 2. Push changed games
                 var pushResult = PushChangedGames(fullResync);
+                if (!pushResult.Success) throw new InvalidOperationException(pushResult.Error ?? "Push failed");
                 result.GamesPushed = pushResult.GamesPushed;
                 result.GamesSkipped = pushResult.GamesSkipped;
 
                 // 3. Pull changes from other clients
                 var pullResult = PullChanges();
+                if (!pullResult.Success) throw new InvalidOperationException(pullResult.Error ?? "Pull failed");
                 result.GamesPulled = pullResult.GamesPulled;
                 result.GamesUpdated = pullResult.GamesUpdated;
                 result.GamesCreated = pullResult.GamesCreated;
 
+                if (!_client.CompleteSync()) throw new InvalidOperationException("Could not confirm sync completion");
                 _state.LastSyncTime = DateTime.UtcNow.ToString("o");
                 _state.LastSyncError = null;
                 _state.Save();

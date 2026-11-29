@@ -92,7 +92,7 @@ namespace PlayniteBridge.Services
         public List<SyncCommand> GetCommands()
         {
             var result = Get("/api/sync/commands");
-            if (result == null) return new List<SyncCommand>();
+            if (result == null) throw new InvalidOperationException("Could not check sync commands");
             // JavaScriptSerializer returns ArrayList, need to convert
             var raw = _json.Deserialize<ArrayList>(result);
             var cmds = new List<SyncCommand>();
@@ -113,6 +113,11 @@ namespace PlayniteBridge.Services
         {
             var result = Post($"/api/sync/commands/{commandId}/ack", "{}");
             return result != null;
+        }
+
+        public bool CompleteSync()
+        {
+            return Post("/api/sync/complete", "{}") != null;
         }
 
         /// <summary>Delete this client from the backend.</summary>
