@@ -177,11 +177,25 @@ pub struct Game {
     // Per-client (only set in context)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub is_installed: Option<bool>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub installations: Vec<GameInstallation>,
     // Timestamps
     #[serde(skip_serializing_if = "Option::is_none")]
     pub created_at: Option<String>,
     #[serde(alias = "modified", skip_serializing_if = "Option::is_none")]
     pub updated_at: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct GameInstallation {
+    pub client_id: String,
+    pub client_name: String,
+    pub client_status: String,
+    pub known: bool,
+    pub is_installed: bool,
+    pub install_size: Option<i64>,
+    pub last_synced: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]

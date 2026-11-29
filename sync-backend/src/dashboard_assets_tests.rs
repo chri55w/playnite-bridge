@@ -115,3 +115,16 @@ fn wishlist_ships_cover_art_lowest_price_and_store_filter_controls() {
     assert!(DASHBOARD_JS.contains("api('/wishlist/settings'"));
     assert!(css_rule(".wishlist-game {").contains("grid-template-columns"));
 }
+
+#[test]
+fn game_detail_ships_richer_metadata_and_navigation_controls() {
+    assert!(DASHBOARD_JS.contains("function renderRichGameText(value)"));
+    assert!(DASHBOARD_JS.contains("game-detail-hero"));
+    assert!(DASHBOARD_JS.contains("g.installations"));
+    assert!(DASHBOARD_JS.contains("detailFilterChip('genre'"));
+    assert!(DASHBOARD_JS.contains("data-library-filter"));
+    assert!(DASHBOARD_JS.contains("gameLinkIcon(link)"));
+    assert!(DASHBOARD_JS.contains("hltb-progress"));
+    assert!(DASHBOARD_CSS.contains(".game-detail-hero {"));
+    assert!(DASHBOARD_CSS.contains(".detail-chip {"));
+}

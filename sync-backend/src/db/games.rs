@@ -1,8 +1,8 @@
 use super::Db;
 use crate::error::{AppError, AppResult};
 use crate::models::{
-    CollectionRemoval, Game, GameFilterOptions, GameLink, GamesQuery, HltbInfo, PaginatedGames,
-    SourceCount,
+    CollectionRemoval, Game, GameFilterOptions, GameInstallation, GameLink, GamesQuery, HltbInfo,
+    PaginatedGames, SourceCount,
 };
 
 /// Compute canonical key from source + gameId. Returns None if either is missing.
@@ -214,6 +214,7 @@ pub fn find_by_id(db: &Db, id: &str) -> AppResult<Option<Game>> {
             load_collections(&conn, &mut game)?;
             load_links(&conn, &mut game)?;
             load_hltb(&conn, &mut game)?;
+            load_installations(&conn, &mut game)?;
             Ok(Some(game))
         }
         Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
@@ -506,6 +507,7 @@ fn game_from_row(row: &rusqlite::Row) -> rusqlite::Result<Game> {
         background_hash: row.get(22)?,
         hltb: None,
         is_installed: None,
+        installations: Vec::new(),
         created_at: row.get(18)?,
         updated_at: row.get(19)?,
     })
@@ -526,6 +528,31 @@ fn load_hltb(conn: &rusqlite::Connection, game: &mut Game) -> Result<(), rusqlit
             },
         )
         .ok();
+    Ok(())
+}
+
+fn load_installations(conn: &rusqlite::Connection, game: &mut Game) -> Result<(), rusqlite::Error> {
+    let mut stmt = conn.prepare(
+        "SELECT c.id, c.name, c.status, cg.game_id IS NOT NULL, COALESCE(cg.is_installed, 0),
+                cg.install_size, cg.last_synced
+         FROM clients c
+         LEFT JOIN client_games cg ON cg.client_id = c.id AND cg.game_id = ?1
+         WHERE c.status = 'active'
+         ORDER BY c.name COLLATE NOCASE",
+    )?;
+    game.installations = stmt
+        .query_map(rusqlite::params![game.id], |row| {
+            Ok(GameInstallation {
+                client_id: row.get(0)?,
+                client_name: row.get(1)?,
+                client_status: row.get(2)?,
+                known: row.get::<_, i64>(3)? != 0,
+                is_installed: row.get::<_, i64>(4)? != 0,
+                install_size: row.get(5)?,
+                last_synced: row.get(6)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(())
 }
 
@@ -624,6 +651,7 @@ mod tests {
             background_hash: None,
             hltb: None,
             is_installed: None,
+            installations: Vec::new(),
             created_at: None,
             updated_at: Some(modified.into()),
         }

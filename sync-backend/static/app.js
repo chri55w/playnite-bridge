@@ -360,7 +360,7 @@ function showDetailPage(origin) {
     back.focus();
 }
 
-function renderGameDetail(g, container) {
+function renderGameDetailLegacy(g, container) {
     const fields = [
         ['Source', g.source], ['Status', g.completionStatus],
         ['Genres', (g.genres || []).join(', ')], ['Tags', (g.tags || []).join(', ')],
@@ -392,6 +392,97 @@ function renderGameDetail(g, container) {
         </div></div>`;
 }
 
+function formatBytes(bytes) {
+    if (!Number.isFinite(bytes) || bytes <= 0) return '';
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    const unit = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+    return `${(bytes / (1024 ** unit)).toFixed(unit > 2 ? 1 : 0)} ${units[unit]}`;
+}
+
+function renderRichGameText(value) {
+    const parsed = new DOMParser().parseFromString(value, 'text/html');
+    const blocked = new Set(['SCRIPT', 'STYLE', 'IMG', 'IFRAME', 'OBJECT', 'EMBED', 'VIDEO', 'AUDIO']);
+    const allowed = new Set(['P', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'S', 'DEL', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4']);
+    const walk = node => {
+        if (node.nodeType === Node.TEXT_NODE) return esc(node.nodeValue);
+        if (node.nodeType !== Node.ELEMENT_NODE || blocked.has(node.tagName)) return '';
+        const children = [...node.childNodes].map(walk).join('');
+        if (node.tagName === 'A') {
+            try {
+                const href = new URL(node.getAttribute('href'), window.location.href);
+                if (['http:', 'https:'].includes(href.protocol)) {
+                    return `<a href="${escAttribute(href.href)}" target="_blank" rel="noopener noreferrer">${children}</a>`;
+                }
+            } catch (_) { /* Keep text from malformed or unsafe links. */ }
+            return children;
+        }
+        if (allowed.has(node.tagName)) {
+            const tag = node.tagName.toLowerCase();
+            return tag === 'br' ? '<br>' : `<${tag}>${children}</${tag}>`;
+        }
+        return children;
+    };
+    return [...parsed.body.childNodes].map(walk).join('');
+}
+
+function detailFilterChip(type, value) {
+    return `<button class="detail-chip" type="button" data-library-filter="${type}" data-library-value="${escAttribute(value)}">${esc(value)}</button>`;
+}
+
+function gameLinkIcon(link) {
+    const host = new URL(link.url).hostname.toLowerCase();
+    const icon = host.includes('steampowered.com')
+        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="16" cy="8" r="4"/><circle cx="8" cy="16" r="2"/><path d="m9.5 14.5 3.7-3.7"/></svg>'
+        : host.includes('howlongtobeat.com')
+            ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 3h6"/></svg>'
+            : host.includes('isthereanydeal.com')
+                ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12 12 3h7l2 2v7l-9 9L3 12Z"/><circle cx="16" cy="8" r="1"/></svg>'
+                : host.includes('igdb.com')
+                    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 10v6m0-9h.01"/></svg>'
+                    : null;
+    if (!icon) return `<a class="detail-link-text" href="${escAttribute(link.url)}" target="_blank" rel="noopener noreferrer">${esc(link.name || link.url)}</a>`;
+    const label = link.name || host;
+    return `<a class="detail-link-icon" href="${escAttribute(link.url)}" target="_blank" rel="noopener noreferrer" title="${escAttribute(label)}" aria-label="${escAttribute(label)}">${icon}<span class="sr-only">${esc(label)}</span></a>`;
+}
+
+function renderGameDetail(g, container) {
+    const links = [
+        ...(g.links || []), { name: 'HowLongToBeat', url: g.hltb?.url },
+        { name: 'IGDB', url: g.igdbUrl }, { name: 'Steam', url: g.steamUrl },
+        { name: 'IsThereAnyDeal', url: g.dealUrl },
+    ].filter(link => {
+        try { return ['http:', 'https:'].includes(new URL(link.url).protocol); }
+        catch (_) { return false; }
+    });
+    const uniqueLinks = links.filter((link, index) => links.findIndex(item => item.url === link.url) === index);
+    const hltb = g.hltb;
+    const heroBackground = g.backgroundHash ? `${BASE}/images/${encodeURIComponent(g.backgroundHash)}` : '';
+    const heroStyle = heroBackground ? ` style="--game-detail-background:url('${escAttribute(heroBackground)}')"` : '';
+    const score = value => Number.isFinite(value) && value > 0 ? `${value}/100` : '—';
+    const hltbProgress = hltb?.mainStory ? Math.min(100, Math.round((g.playtime || 0) / hltb.mainStory * 100)) : null;
+    const metadata = [
+        ['Source', g.source], ['Platforms', (g.platforms || []).join(', ')],
+        ['Developers', (g.developers || []).join(', ')], ['Publishers', (g.publishers || []).join(', ')],
+        ['Release date', g.releaseDate], ['Categories', (g.categories || []).join(', ')],
+        ['Features', (g.features || []).join(', ')], ['Series', (g.series || []).join(', ')],
+    ].filter(([, value]) => value);
+    const installations = (g.installations || []).map(installation => {
+        const status = !installation.known ? 'Not reported' : installation.isInstalled ? 'Installed' : 'Not installed';
+        const size = installation.isInstalled && installation.installSize ? ` · ${formatBytes(installation.installSize)}` : '';
+        return `<li><span>${esc(installation.clientName)}</span><span class="installation-status ${installation.isInstalled ? 'installed' : ''}">${status}${size}</span></li>`;
+    }).join('');
+    container.innerHTML = `<section class="game-detail-hero"${heroStyle}><div class="game-detail-hero-shade"></div><div class="game-detail-hero-content"><div class="game-detail-cover">${gameCover(g)}</div><div class="game-detail-heading"><div class="game-detail-kickers">${g.favorite ? '<span class="detail-state">★ Favourite</span>' : ''}${g.hidden ? '<span class="detail-state">Hidden</span>' : ''}${g.completionStatus ? `<span class="detail-state">${esc(g.completionStatus)}</span>` : ''}</div><h2>${esc(g.name)}</h2><div class="game-detail-links">${uniqueLinks.map(gameLinkIcon).join('')}</div></div></div></section><div class="game-detail-content">
+        <section class="game-detail-summary"><div><span>Playtime</span><strong>${formatHours(g.playtime)}</strong></div><div><span>Sessions</span><strong>${g.playCount || '—'}</strong></div><div><span>Last played</span><strong>${timeAgo(g.lastActivity)}</strong></div><div><span>Community</span><strong>${score(g.communityScore)}</strong></div><div><span>Critic</span><strong>${score(g.criticScore)}</strong></div></section>
+        ${(g.genres || []).length || (g.tags || []).length ? `<section class="game-detail-section"><h3>Genres & tags</h3><div class="detail-chips">${(g.genres || []).map(value => detailFilterChip('genre', value)).join('')}${(g.tags || []).map(value => detailFilterChip('tag', value)).join('')}</div></section>` : ''}
+        ${hltb ? `<section class="game-detail-section"><h3>HowLongToBeat</h3><div class="hltb-detail"><div><span>Main story</span><strong>${formatHours(hltb.mainStory)}</strong></div><div><span>Main + extras</span><strong>${formatHours(hltb.mainExtra)}</strong></div><div><span>Completionist</span><strong>${formatHours(hltb.completionist)}</strong></div>${hltbProgress !== null ? `<div class="hltb-progress"><span>${hltbProgress}% of main story played</span><div><i style="width:${hltbProgress}%"></i></div></div>` : ''}</div></section>` : ''}
+        ${metadata.length ? `<section class="game-detail-section"><h3>Metadata</h3><dl class="game-detail-fields">${metadata.map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl></section>` : ''}
+        ${installations ? `<section class="game-detail-section"><h3>Installation</h3><ul class="installation-list">${installations}</ul></section>` : ''}
+        ${g.description ? `<section class="game-detail-section"><h3>Description</h3><div class="game-detail-text game-detail-rich-text">${renderRichGameText(g.description)}</div></section>` : ''}
+        ${g.notes ? `<section class="game-detail-section"><h3>Notes</h3><div class="game-detail-text game-detail-rich-text">${renderRichGameText(g.notes)}</div></section>` : ''}
+        ${uniqueLinks.length ? `<section class="game-detail-section"><h3>Links</h3><div class="game-detail-links">${uniqueLinks.map(gameLinkIcon).join('')}</div></section>` : ''}
+    </div>`;
+}
+
 async function openGameDetail(id) {
     const request = ++detailRequest;
     showDetailPage('games');
@@ -418,6 +509,22 @@ document.getElementById('game-detail-back').addEventListener('click', () => {
     detailRequest++;
     document.getElementById('page-game-detail').classList.remove('active');
     document.getElementById(`page-${detailOrigin}`).classList.add('active');
+});
+
+document.getElementById('game-detail').addEventListener('click', async event => {
+    const chip = event.target.closest('[data-library-filter]');
+    if (!chip) return;
+    const filter = chip.dataset.libraryFilter;
+    const value = chip.dataset.libraryValue;
+    const select = document.getElementById(`game-${filter}-filter`);
+    if (!select || !value) return;
+    detailRequest++;
+    document.getElementById('page-game-detail').classList.remove('active');
+    document.querySelectorAll('.nav-item').forEach(item => item.classList.toggle('active', item.dataset.page === 'games'));
+    document.getElementById('page-games').classList.add('active');
+    await loadFilterOptions();
+    select.value = value;
+    await loadGames(true);
 });
 
 const wishlistUrl = document.getElementById('wishlist-url');
