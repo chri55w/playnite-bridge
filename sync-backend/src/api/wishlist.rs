@@ -586,15 +586,19 @@ impl Catalog {
                 .find(|game| game.itad_id.as_deref() == Some(&prices.id))
             {
                 let mut offers: Vec<_> = prices.deals.into_iter().map(wishlist_price).collect();
-                offers.sort_by_key(|offer| {
-                    allowed_shop_ids
-                        .iter()
-                        .position(|id| *id == offer.shop_id)
-                        .unwrap_or(usize::MAX)
+                offers.sort_by(|left, right| {
+                    left.amount.total_cmp(&right.amount).then_with(|| {
+                        let left_priority = allowed_shop_ids
+                            .iter()
+                            .position(|id| *id == left.shop_id)
+                            .unwrap_or(usize::MAX);
+                        let right_priority = allowed_shop_ids
+                            .iter()
+                            .position(|id| *id == right.shop_id)
+                            .unwrap_or(usize::MAX);
+                        left_priority.cmp(&right_priority)
+                    })
                 });
-                if allowed_shop_ids.is_empty() {
-                    offers.sort_by(|left, right| left.amount.total_cmp(&right.amount));
-                }
                 game.store_prices = offers.into_iter().take(3).collect();
                 if game.current_price.is_none() {
                     game.current_price = game.store_prices.first().cloned();

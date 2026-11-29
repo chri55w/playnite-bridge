@@ -477,7 +477,6 @@ function storeIconUrl(shop) {
 const DEAL_ICONS = {
     historic: '<path d="M7 4V2h10v2h3v6a4 4 0 0 1-4 4h-1.35A3.5 3.5 0 0 1 12 16a3.5 3.5 0 0 1-2.65-2H8a4 4 0 0 1-4-4V4h3Zm-1 2v4a2 2 0 0 0 2 2h.8A12 12 0 0 1 8 8V6H6Zm12 0h-2v2a12 12 0 0 1-.8 4h.8a2 2 0 0 0 2-2V6Zm-8-2v4c0 2.2.73 4.26 2 5.47A8.05 8.05 0 0 0 14 8V4h-4Zm0 18v-2h2v-3h2v3h3v2H7v-2h3Z"/>',
     great: '<path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm4.24 16L12 15.45 7.76 18l1.12-4.82-3.74-3.24 4.93-.42L12 5l1.93 4.52 4.93.42-3.74 3.24L16.24 18Z"/>',
-    sale: '<path d="m21.41 11.58-9-9A2 2 0 0 0 11 2H4a2 2 0 0 0-2 2v7c0 .55.22 1.05.59 1.41l9 9a2 2 0 0 0 2.82 0l7-7a2 2 0 0 0 0-2.83ZM6.5 7A1.5 1.5 0 1 1 8 5.5 1.5 1.5 0 0 1 6.5 7Z"/>',
 };
 
 function wishlistDeal(game) {
@@ -486,7 +485,6 @@ function wishlistDeal(game) {
     if (!current) return null;
     if (historic?.currency === current.currency && current.amount <= historic.amount * 1.01) return ['historic', 'Historic low'];
     if (historic?.currency === current.currency && current.amount <= historic.amount * 1.15) return ['great', 'Great deal'];
-    if (current.cut >= 10) return ['sale', 'On sale'];
     return null;
 }
 
@@ -645,6 +643,14 @@ async function loadWishlist() {
     try {
         const games = await api('/wishlist');
         list.replaceChildren();
+        let count = document.getElementById('wishlist-count');
+        if (!count) {
+            count = document.createElement('span');
+            count.id = 'wishlist-count';
+            count.className = 'header-count';
+            document.querySelector('#page-wishlist .page-header').append(count);
+        }
+        count.textContent = `${games.length} games`;
         if (!games.length) {
             const empty = document.createElement('li');
             empty.textContent = 'Your wishlist is empty.';
@@ -656,16 +662,22 @@ async function loadWishlist() {
             row.draggable = true;
             row.dataset.wishlistId = game.id;
             row.addEventListener('dragstart', () => row.classList.add('dragging'));
-            row.addEventListener('dragend', () => row.classList.remove('dragging'));
-            row.addEventListener('dragover', event => event.preventDefault());
+            row.addEventListener('dragend', () => { row.classList.remove('dragging'); list.querySelectorAll('.drop-before').forEach(item => item.classList.remove('drop-before')); });
+            row.addEventListener('dragover', event => { event.preventDefault(); if (list.querySelector('.wishlist-game.dragging') !== row) row.classList.add('drop-before'); });
+            row.addEventListener('dragleave', () => row.classList.remove('drop-before'));
             row.addEventListener('drop', async event => {
                 event.preventDefault();
                 const dragged = list.querySelector('.wishlist-game.dragging');
                 if (!dragged || dragged === row) return;
                 list.insertBefore(dragged, row);
+                row.classList.remove('drop-before');
                 try { await api('/wishlist/order', { method: 'PUT', body: JSON.stringify({ ids: [...list.children].map(item => Number(item.dataset.wishlistId)) }) }); }
                 catch (error) { wishlistStatus.textContent = error.message; await loadWishlist(); }
             });
+            const dragHandle = document.createElement('span');
+            dragHandle.className = 'wishlist-drag-handle';
+            dragHandle.title = 'Drag to reorder';
+            dragHandle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4m10 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4M7 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4m10 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4M7 15a2 2 0 1 1 0 4 2 2 0 0 1 0-4m10 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z"/></svg>';
             if (game.coverUrl) {
                 const cover = document.createElement('img');
                 cover.className = 'wishlist-game-cover';
@@ -760,7 +772,7 @@ async function loadWishlist() {
                 dealIndicator.setAttribute('aria-label', label);
                 dealIndicator.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${DEAL_ICONS[kind]}</svg>`;
             }
-            row.append(open, price, dealIndicator, remove);
+            row.append(dragHandle, open, price, dealIndicator, remove);
             list.append(row);
         }
     } catch (error) {
