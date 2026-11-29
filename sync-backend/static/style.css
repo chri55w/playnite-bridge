@@ -699,10 +699,28 @@ body {
 
 /* ═══ Toolbar ═══ */
 
-.toolbar {
+.library-toolbar {
     display: flex;
+    flex-direction: column;
     gap: 8px;
     margin-bottom: 12px;
+}
+
+.library-filter-controls {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.library-filter-controls .search-field { grid-column: span 3; }
+.library-filter-controls .saved-views { grid-column: span 2; }
+.library-filter-controls .select-field { min-width: 0; width: 100%; }
+
+.library-toolbar-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
 }
 
 .library-actions {
@@ -734,6 +752,8 @@ body {
     font-size: 11px;
     white-space: nowrap;
 }
+
+.cover-size-control[hidden] { display: none; }
 
 .cover-size-control input {
     width: 72px;
@@ -1093,6 +1113,8 @@ body {
     .nav-item svg { opacity: 0.7; }
     .sidebar-footer { display: none; }
     .game-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; padding: 10px; }
-    .toolbar { flex-wrap: wrap; }
-    .search-field { min-width: 100%; }
+    .library-filter-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .library-filter-controls .search-field { grid-column: span 2; }
+    .library-filter-controls .saved-views { grid-column: span 2; flex-wrap: wrap; }
+    .library-toolbar-actions { align-items: stretch; flex-wrap: wrap; justify-content: flex-start; }
 }

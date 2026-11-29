@@ -90,3 +90,18 @@ fn library_can_pick_a_random_game_with_the_current_filters() {
     assert!(DASHBOARD_JS.contains("Math.floor(Math.random() * firstPage.total)"));
     assert!(DASHBOARD_JS.contains("openGameDetail(game.id)"));
 }
+
+#[test]
+fn library_toolbar_separates_filters_from_view_actions() {
+    assert!(DASHBOARD_HTML.contains("class=\"library-filter-controls\""));
+    assert!(DASHBOARD_HTML.contains("class=\"library-toolbar-actions\""));
+    assert!(css_rule(".library-filter-controls {").contains("grid-template-columns: repeat(6"));
+    assert!(css_rule(".library-toolbar-actions {").contains("justify-content: flex-end;"));
+    assert!(DASHBOARD_CSS.contains(".cover-size-control[hidden] { display: none; }"));
+}
+
+#[test]
+fn library_list_includes_how_long_to_beat_main_story_time() {
+    assert!(DASHBOARD_HTML.contains("<th style=\"width:100px\">HLTB</th>"));
+    assert!(DASHBOARD_JS.contains("formatHours(g.hltb?.mainStory)"));
+}

@@ -171,7 +171,8 @@
                     <h1>Library</h1>
                     <span class="header-count" id="games-count"></span>
                 </div>
-                <div class="toolbar">
+                <div class="library-toolbar">
+                    <div class="library-filter-controls">
                     <div class="search-field">
                         <svg viewBox="0 0 16 16" fill="currentColor" width="14" height="14"><path fill-rule="evenodd" d="M11.5 7a4.499 4.499 0 11-8.998 0A4.499 4.499 0 0111.5 7zm-.82 4.74a6 6 0 111.06-1.06l3.04 3.04a.75.75 0 11-1.06 1.06l-3.04-3.04z"/></svg>
                         <input type="text" id="game-search" placeholder="Search games...">
@@ -209,6 +210,8 @@
                         <input id="game-show-hidden" type="checkbox">
                         <span>Show hidden</span>
                     </label>
+                    </div>
+                    <div class="library-toolbar-actions">
                     <label id="cover-size-control" class="cover-size-control">
                         <span>Cover size</span>
                         <input id="cover-size" type="range" min="110" max="260" step="10" value="150" aria-label="Cover art size">
@@ -219,6 +222,7 @@
                         <button id="games-view-covers" class="btn-toolbar" type="button">Covers</button>
                         <button id="games-view-list" class="btn-toolbar" type="button">List</button>
                         <button id="games-download-csv" class="btn-toolbar" type="button">Download CSV</button>
+                    </div>
                     </div>
                 </div>
                 <div class="card">
@@ -231,6 +235,7 @@
                                         <th>Title</th>
                                         <th style="width:100px">Source</th>
                                         <th style="width:90px">Playtime</th>
+                                        <th style="width:100px">HLTB</th>
                                         <th style="width:110px">Last Played</th>
                                         <th style="width:110px">Status</th>
                                     </tr>
@@ -354,6 +359,6 @@
 
     <div id="toast" class="toast"></div>
 
-    <script src="app.js?v=1.5.3-headless.16"></script>
+    <script src="app.js?v=1.5.3-headless.17"></script>
 </body>
 </html>

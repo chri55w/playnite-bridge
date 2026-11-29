@@ -338,6 +338,7 @@ function gameListRow(g) {
         <td style="font-weight:500;color:var(--text-bright)">${esc(g.name)}</td>
         <td>${g.source ? `<span class="badge badge-source">${esc(g.source)}</span>` : '<span style="color:var(--text-muted)">—</span>'}</td>
         <td style="font-family:var(--font-mono);font-size:11px">${formatHours(g.playtime)}</td>
+        <td style="font-family:var(--font-mono);font-size:11px">${formatHours(g.hltb?.mainStory)}</td>
         <td style="font-size:11px">${timeAgo(g.lastActivity)}</td>
         <td style="font-size:11px;color:var(--text-dim)">${esc(g.completionStatus) || '—'}</td>
     </tr>`;
