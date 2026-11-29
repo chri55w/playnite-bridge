@@ -127,6 +127,9 @@ fn wishlist_ships_import_ordering_and_multiple_store_prices() {
     assert!(DASHBOARD_JS.contains("function storeIconUrl(shop)"));
     assert!(DASHBOARD_JS.contains("store-icon-fallback"));
     assert!(DASHBOARD_JS.contains("wishlist-lowest-price"));
+    assert!(DASHBOARD_JS.contains("const DEAL_ICONS"));
+    assert!(DASHBOARD_JS.contains("function wishlistDeal(game)"));
+    assert!(DASHBOARD_CSS.contains(".wishlist-deal-historic"));
     assert!(DASHBOARD_CSS.contains("flex-direction: column"));
     assert!(DASHBOARD_CSS.contains(".wishlist-page-actions { display: flex; gap: 8px; }"));
     assert!(DASHBOARD_HTML.contains("Stores and price priority"));

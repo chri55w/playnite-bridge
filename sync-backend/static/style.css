@@ -591,7 +591,7 @@ body {
 .wishlist-games { list-style: none; display: grid; gap: 10px; }
 .wishlist-game {
     display: grid;
-    grid-template-columns: 72px minmax(0, 1fr) minmax(170px, auto) auto;
+    grid-template-columns: 72px minmax(0, 1fr) minmax(170px, auto) 28px auto;
     align-items: center;
     gap: 14px;
     padding: 10px;
@@ -615,6 +615,14 @@ a.wishlist-game-price:hover { text-decoration: underline; }
 .store-icon-fallback { display: grid; place-items: center; color: var(--text-dim); font-size: 15px; }
 .wishlist-lowest-price { color: var(--text-dim); font-size: 10px; }
 .wishlist-remove { color: var(--red); font-size: 19px; line-height: 1; }
+.wishlist-deal { display: grid; place-items: center; width: 28px; height: 28px; }
+.wishlist-deal svg { width: 26px; height: 26px; fill: currentColor; }
+.wishlist-deal-historic { border-color: var(--green); box-shadow: 0 0 0 1px rgba(16, 185, 129, .22), 0 0 18px rgba(16, 185, 129, .1); }
+.wishlist-deal-historic .wishlist-deal, .wishlist-deal.wishlist-deal-historic { color: var(--green); }
+.wishlist-deal-great { border-color: var(--cyan); box-shadow: 0 0 0 1px rgba(34, 211, 238, .2), 0 0 18px rgba(34, 211, 238, .08); }
+.wishlist-deal-great .wishlist-deal, .wishlist-deal.wishlist-deal-great { color: var(--cyan); }
+.wishlist-deal-sale { border-color: var(--amber); box-shadow: 0 0 0 1px rgba(245, 158, 11, .2), 0 0 18px rgba(245, 158, 11, .08); }
+.wishlist-deal-sale .wishlist-deal, .wishlist-deal.wishlist-deal-sale { color: var(--amber); }
 @media (max-width: 600px) { .game-detail-hero-content { align-items: flex-start; min-height: 0; padding: 16px; gap: 15px; } .game-detail-cover { width: 108px; } .game-detail-heading h2 { font-size: 22px; } .game-detail-summary { grid-template-columns: repeat(2, 1fr); } .installation-list li { align-items: flex-start; flex-direction: column; } .installation-status { text-align: left; } }
 
 .game-cover {
@@ -1019,10 +1027,10 @@ a.wishlist-game-price:hover { text-decoration: underline; }
 .wishlist-shop-priority { display: inline-flex; gap: 2px; margin-left: auto; }
 .wishlist-shop-priority .btn-icon { width: 22px; height: 22px; }
 @media (max-width: 600px) {
-    .wishlist-game { grid-template-columns: 52px minmax(0, 1fr) auto; gap: 10px; }
+    .wishlist-game { grid-template-columns: 52px minmax(0, 1fr) 28px auto; gap: 10px; }
     .wishlist-game-cover { width: 52px; height: 70px; }
     .wishlist-game-price { grid-column: 2 / -1; text-align: left; }
-    .wishlist-game > .btn-toolbar { grid-column: 3; grid-row: 1; }
+    .wishlist-game > .btn-toolbar { grid-column: 4; grid-row: 1; }
     .setting-row.wishlist-pricing-row { display: block; }
     .wishlist-shop-control { margin: 12px 0 0; }
     .wishlist-shops { left: 0; right: auto; }

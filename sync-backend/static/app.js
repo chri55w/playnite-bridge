@@ -474,6 +474,22 @@ function storeIconUrl(shop) {
     return STORE_ICON_URLS[shop.trim().toLowerCase()] || null;
 }
 
+const DEAL_ICONS = {
+    historic: '<path d="M7 4V2h10v2h3v6a4 4 0 0 1-4 4h-1.35A3.5 3.5 0 0 1 12 16a3.5 3.5 0 0 1-2.65-2H8a4 4 0 0 1-4-4V4h3Zm-1 2v4a2 2 0 0 0 2 2h.8A12 12 0 0 1 8 8V6H6Zm12 0h-2v2a12 12 0 0 1-.8 4h.8a2 2 0 0 0 2-2V6Zm-8-2v4c0 2.2.73 4.26 2 5.47A8.05 8.05 0 0 0 14 8V4h-4Zm0 18v-2h2v-3h2v3h3v2H7v-2h3Z"/>',
+    great: '<path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm4.24 16L12 15.45 7.76 18l1.12-4.82-3.74-3.24 4.93-.42L12 5l1.93 4.52 4.93.42-3.74 3.24L16.24 18Z"/>',
+    sale: '<path d="m21.41 11.58-9-9A2 2 0 0 0 11 2H4a2 2 0 0 0-2 2v7c0 .55.22 1.05.59 1.41l9 9a2 2 0 0 0 2.82 0l7-7a2 2 0 0 0 0-2.83ZM6.5 7A1.5 1.5 0 1 1 8 5.5 1.5 1.5 0 0 1 6.5 7Z"/>',
+};
+
+function wishlistDeal(game) {
+    const current = game.currentPrice;
+    const historic = game.lowestPrice;
+    if (!current) return null;
+    if (historic?.currency === current.currency && current.amount <= historic.amount * 1.01) return ['historic', 'Historic low'];
+    if (historic?.currency === current.currency && current.amount <= historic.amount * 1.15) return ['great', 'Great deal'];
+    if (current.cut >= 10) return ['sale', 'On sale'];
+    return null;
+}
+
 function faviconImage(url, className, fallback = '') {
     const failureHandler = fallback
         ? ' onerror="this.hidden=true;this.nextElementSibling.hidden=false"'
@@ -733,7 +749,18 @@ async function loadWishlist() {
                     remove.disabled = false;
                 }
             });
-            row.append(open, price, remove);
+            const deal = wishlistDeal(game);
+            const dealIndicator = document.createElement('span');
+            dealIndicator.className = 'wishlist-deal';
+            if (deal) {
+                const [kind, label] = deal;
+                row.classList.add(`wishlist-deal-${kind}`);
+                dealIndicator.classList.add(`wishlist-deal-${kind}`);
+                dealIndicator.title = label;
+                dealIndicator.setAttribute('aria-label', label);
+                dealIndicator.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${DEAL_ICONS[kind]}</svg>`;
+            }
+            row.append(open, price, dealIndicator, remove);
             list.append(row);
         }
     } catch (error) {
