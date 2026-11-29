@@ -134,7 +134,7 @@ fn wishlist_ships_import_ordering_and_multiple_store_prices() {
     assert!(DASHBOARD_JS.contains("wishlist-search-meta"));
     assert!(DASHBOARD_CSS.contains(".wishlist-search-result { display: flex;"));
     assert!(DASHBOARD_JS.contains("game.storePrices.slice(0, 3)"));
-    assert!(DASHBOARD_JS.contains("function iconForStore(shop)"));
+    assert!(DASHBOARD_JS.contains("function iconForStore(shop, url)"));
     assert!(DASHBOARD_JS.contains("function renderIcon(url, className)"));
     assert!(DASHBOARD_JS.contains("wishlist-lowest-price"));
     assert!(DASHBOARD_JS.contains("const DEAL_ICONS"));
@@ -151,8 +151,11 @@ fn wishlist_ships_import_ordering_and_multiple_store_prices() {
     assert!(DASHBOARD_JS.contains("icons/epicgames.svg"));
     assert!(DASHBOARD_JS.contains("icons/fandom.svg"));
     assert!(DASHBOARD_JS.contains("function iconForUrl(url)"));
-    assert!(DASHBOARD_JS.contains("function iconForStore(shop)"));
+    assert!(DASHBOARD_JS.contains("function iconForStore(shop, url)"));
     assert!(DASHBOARD_JS.contains("function renderIcon(url, className)"));
+    assert!(DASHBOARD_JS.contains("new URL(url).origin}/favicon.ico"));
+    assert!(DASHBOARD_JS.contains("icons/hltb.svg"));
+    assert!(DASHBOARD_JS.contains("icons/itad.svg"));
     assert!(DASHBOARD_CSS.contains(".wishlist-deal-historic"));
     assert!(DASHBOARD_HTML.contains("Within 15% of low"));
     assert!(DASHBOARD_CSS.contains("flex-direction: column"));

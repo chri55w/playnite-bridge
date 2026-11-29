@@ -563,6 +563,8 @@ body {
 .detail-link-text:hover { border-color: var(--cyan); background: var(--cyan-soft); color: var(--cyan); }
 .detail-service-icon { display: block; width: 18px; height: 18px; object-fit: contain; }
 .icon-fallback { display: block; width: 18px; height: 18px; fill: currentColor; }
+.icon-fallback[hidden], img[hidden] { display: none; }
+.detail-service-icon[src^="icons/"], .store-icon[src^="icons/"], .wishlist-itad-icon[src^="icons/"] { filter: invert(1); }
 .hltb-detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
 .hltb-detail > div { padding: 11px 13px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .hltb-detail .hltb-progress { grid-column: 1 / -1; }

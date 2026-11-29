@@ -430,10 +430,7 @@ function detailFilterChip(type, value) {
 }
 
 const SERVICE_ICON_URLS = {
-    steam: 'https://store.steampowered.com/favicon.ico',
-    hltb: 'https://howlongtobeat.com/favicon.ico',
-    itad: 'https://isthereanydeal.com/favicon.ico',
-    igdb: 'https://www.igdb.com/favicon.ico',
+    steam: 'icons/steam.svg', hltb: 'icons/hltb.svg', itad: 'icons/itad.svg', igdb: 'icons/igdb.svg',
     discord: 'icons/discord.svg',
     instagram: 'icons/instagram.svg',
     epic: 'icons/epicgames.svg',
@@ -469,19 +466,36 @@ const DEFAULT_ICON = '<svg class="icon-fallback" viewBox="0 0 24 24" aria-hidden
 
 function iconForUrl(url) {
     const host = new URL(url).hostname.toLowerCase();
+    const isDomain = domain => host === domain || host.endsWith(`.${domain}`);
     if (host.includes('steampowered.com')) return SERVICE_ICON_URLS.steam;
     if (host.includes('howlongtobeat.com')) return SERVICE_ICON_URLS.hltb;
     if (host.includes('isthereanydeal.com')) return SERVICE_ICON_URLS.itad;
     if (host.includes('igdb.com')) return SERVICE_ICON_URLS.igdb;
+    if (host.includes('twitch.tv')) return 'icons/twitch.svg';
+    if (host.includes('reddit.com')) return 'icons/reddit.svg';
+    if (host.includes('bsky.app') || host.includes('bluesky')) return 'icons/bluesky.svg';
+    if (host.includes('facebook.com')) return 'icons/facebook.svg';
+    if (isDomain('x.com') || isDomain('twitter.com')) return 'icons/x.svg';
+    if (host.includes('youtube.com') || host.includes('youtu.be')) return 'icons/youtube.svg';
+    if (host.includes('wikipedia.org')) return 'icons/wikipedia.svg';
+    if (host.includes('gog.com')) return 'icons/gog.svg';
+    if (host.includes('playstation.com')) return 'icons/playstation.svg';
+    if (host === 'xbox.com' || host.endsWith('.xbox.com')) return 'icons/xbox.svg';
+    if (host === 'nintendo.com' || host.endsWith('.nintendo.com') || host === 'nintendo.co.uk' || host.endsWith('.nintendo.co.uk')) return 'icons/nintendo.svg';
     if (host.includes('discord.com') || host.includes('discord.gg')) return SERVICE_ICON_URLS.discord;
     if (host.includes('instagram.com')) return SERVICE_ICON_URLS.instagram;
     if (host.includes('epicgames.com')) return SERVICE_ICON_URLS.epic;
     if (host.includes('fandom.com') || host.includes('wikia.com')) return SERVICE_ICON_URLS.fandom;
-    return null;
+    return `${new URL(url).origin}/favicon.ico`;
 }
 
-function iconForStore(shop) {
-    return STORE_ICON_URLS[shop.trim().toLowerCase()] || null;
+function iconForStore(shop, url) {
+    const name = shop.trim().toLowerCase();
+    if (name === 'steam') return 'icons/steam.svg';
+    if (name === 'gog' || name === 'gog.com') return 'icons/gog.svg';
+    if (name.includes('epic')) return 'icons/epicgames.svg';
+    if (STORE_ICON_URLS[name]) return STORE_ICON_URLS[name];
+    try { return url ? iconForUrl(url) : null; } catch (_) { return null; }
 }
 
 const DEAL_ICONS = {
@@ -502,7 +516,7 @@ function wishlistDeal(game) {
 
 function faviconImage(url, className, fallback = '') {
     const failureHandler = fallback
-        ? ' onerror="this.hidden=true;this.nextElementSibling.hidden=false"'
+        ? ' onerror="this.hidden=true;this.nextElementSibling.removeAttribute(\'hidden\')"'
         : '';
     return `<img class="${className}" src="${escAttribute(url)}" alt="" aria-hidden="true" loading="lazy"${failureHandler}>${fallback}`;
 }
@@ -805,7 +819,7 @@ async function loadWishlist() {
                     store.target = '_blank';
                     store.rel = 'noreferrer';
                     store.title = offer.shop;
-                    const iconUrl = iconForStore(offer.shop);
+                    const iconUrl = iconForStore(offer.shop, offer.url);
                     store.innerHTML = `${renderIcon(iconUrl, 'store-icon')}<span>${formatWishlistPrice(offer.amount, offer.currency)}</span>`;
                     price.append(store);
                 }
@@ -849,7 +863,7 @@ async function loadWishlist() {
             itad.rel = 'noreferrer';
             itad.title = 'View on IsThereAnyDeal';
             itad.setAttribute('aria-label', `View ${game.name} on IsThereAnyDeal`);
-            itad.innerHTML = `<svg class="wishlist-itad-icon" viewBox="0 0 24 24" aria-hidden="true">${ITAD_ICON}</svg>`;
+            itad.innerHTML = renderIcon(SERVICE_ICON_URLS.itad, 'wishlist-itad-icon');
             row.append(dragHandle, open, owned, price, itad, dealIndicator, remove);
             list.append(row);
         }
