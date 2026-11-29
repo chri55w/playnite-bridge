@@ -659,6 +659,7 @@ async function loadWishlist() {
     const list = document.getElementById('wishlist-games');
     try {
         const games = await api('/wishlist');
+        document.getElementById('wishlist-price-refreshed').textContent = `Prices refreshed ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
         list.replaceChildren();
         let count = document.getElementById('wishlist-count');
         if (!count) {
@@ -804,6 +805,13 @@ async function loadWishlist() {
         wishlistStatus.textContent = `Could not load the wishlist. ${error.message}`;
     }
 }
+
+document.getElementById('wishlist-refresh-prices').addEventListener('click', async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try { await loadWishlist(); }
+    finally { button.disabled = false; }
+});
 
 function formatWishlistPrice(amount, currency) {
     try {

@@ -349,6 +349,7 @@ body {
     letter-spacing: -0.2px;
 }
 .wishlist-page-actions { display: flex; gap: 8px; }
+.wishlist-price-refreshed { align-self: center; color: var(--text-dim); font-size: 11px; white-space: nowrap; }
 .wishlist-deal-legend { display: flex; align-items: center; gap: 10px; margin-right: auto; color: var(--text-dim); font-size: 11px; }
 .wishlist-deal-legend span { display: inline-flex; align-items: center; gap: 4px; }
 .wishlist-deal-legend svg { width: 16px; height: 16px; fill: currentColor; }

@@ -119,6 +119,7 @@ fn wishlist_ships_cover_art_lowest_price_and_store_filter_controls() {
 #[test]
 fn wishlist_ships_import_ordering_and_multiple_store_prices() {
     assert!(DASHBOARD_HTML.contains("id=\"wishlist-add-button\""));
+    assert!(DASHBOARD_HTML.contains("id=\"wishlist-refresh-prices\""));
     assert!(DASHBOARD_JS.contains("function renderWishlistPreview(game)"));
     assert!(DASHBOARD_HTML.contains("id=\"wishlist-steam-import\""));
     assert!(DASHBOARD_JS.contains("/wishlist/import-steam"));
