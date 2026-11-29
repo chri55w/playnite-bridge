@@ -111,6 +111,33 @@ fn steam_wishlist_app_ids(page: &str) -> Vec<u32> {
     ids
 }
 
+fn steam_profile_id(page: &str) -> Option<String> {
+    page.match_indices("765611")
+        .filter_map(|(offset, _)| {
+            let id: String = page[offset..]
+                .chars()
+                .take_while(|character| character.is_ascii_digit())
+                .collect();
+            (id.len() == 17).then_some(id)
+        })
+        .next()
+}
+
+#[derive(Deserialize)]
+struct SteamWishlistResponse {
+    response: SteamWishlistItems,
+}
+
+#[derive(Deserialize)]
+struct SteamWishlistItems {
+    items: Vec<SteamWishlistItem>,
+}
+
+#[derive(Deserialize)]
+struct SteamWishlistItem {
+    appid: u32,
+}
+
 #[derive(Deserialize)]
 struct Token {
     access_token: String,
@@ -630,11 +657,20 @@ struct SteamWishlistImport {
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct SteamWishlistImportProgress { total: usize, processed: usize, imported: usize, skipped: usize, complete: bool, error: Option<String> }
+struct SteamWishlistImportProgress {
+    total: usize,
+    processed: usize,
+    imported: usize,
+    skipped: usize,
+    complete: bool,
+    error: Option<String>,
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct SteamWishlistImportStarted { job_id: uuid::Uuid }
+struct SteamWishlistImportStarted {
+    job_id: uuid::Uuid,
+}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -756,23 +792,51 @@ async fn import_steam_wishlist(
         SteamWishlistLink::Vanity(name) => format!("id/{name}"),
     };
     let job_id = uuid::Uuid::new_v4();
-    state.wishlist_catalog.import_jobs.lock().await.insert(job_id, SteamWishlistImportProgress { total: 0, processed: 0, imported: 0, skipped: 0, complete: false, error: None });
+    state.wishlist_catalog.import_jobs.lock().await.insert(
+        job_id,
+        SteamWishlistImportProgress {
+            total: 0,
+            processed: 0,
+            imported: 0,
+            skipped: 0,
+            complete: false,
+            error: None,
+        },
+    );
     let catalog = state.wishlist_catalog.clone();
     let db = state.db.clone();
     tokio::spawn(async move {
         if let Err(error) = run_steam_wishlist_import(&catalog, &db, &path, job_id).await {
-            if let Some(progress) = catalog.import_jobs.lock().await.get_mut(&job_id) { progress.complete = true; progress.error = Some(error.to_string()); }
+            if let Some(progress) = catalog.import_jobs.lock().await.get_mut(&job_id) {
+                progress.complete = true;
+                progress.error = Some(error.to_string());
+            }
         }
     });
     Ok(Json(SteamWishlistImportStarted { job_id }))
 }
 
-async fn steam_import_status(State(state): State<AppState>, Path(job_id): Path<uuid::Uuid>) -> AppResult<Json<SteamWishlistImportProgress>> {
-    state.wishlist_catalog.import_jobs.lock().await.get(&job_id).cloned().map(Json)
+async fn steam_import_status(
+    State(state): State<AppState>,
+    Path(job_id): Path<uuid::Uuid>,
+) -> AppResult<Json<SteamWishlistImportProgress>> {
+    state
+        .wishlist_catalog
+        .import_jobs
+        .lock()
+        .await
+        .get(&job_id)
+        .cloned()
+        .map(Json)
         .ok_or_else(|| AppError::NotFound("Steam wishlist import was not found.".into()))
 }
 
-async fn run_steam_wishlist_import(catalog: &Catalog, db: &crate::db::Db, path: &str, job_id: uuid::Uuid) -> AppResult<()> {
+async fn run_steam_wishlist_import(
+    catalog: &Catalog,
+    db: &crate::db::Db,
+    path: &str,
+    job_id: uuid::Uuid,
+) -> AppResult<()> {
     let page = catalog
         .client
         .get(format!("https://store.steampowered.com/wishlist/{path}/"))
@@ -786,7 +850,35 @@ async fn run_steam_wishlist_import(catalog: &Catalog, db: &crate::db::Db, path: 
         .text()
         .await
         .map_err(|_| AppError::BadRequest("Steam wishlist could not be read. Please try again.".into()))?;
-    let app_ids = steam_wishlist_app_ids(&page);
+    let steam_id = steam_profile_id(&page).ok_or_else(|| {
+        AppError::BadRequest("Steam did not expose this wishlist's profile ID.".into())
+    })?;
+    let response: SteamWishlistResponse = catalog
+        .client
+        .get("https://api.steampowered.com/IWishlistService/GetWishlist/v1/")
+        .query(&[("steamid", steam_id)])
+        .send()
+        .await
+        .map_err(|_| {
+            AppError::BadRequest("Steam wishlist could not be loaded. Please try again.".into())
+        })?
+        .error_for_status()
+        .map_err(|_| {
+            AppError::BadRequest(
+                "Steam wishlist could not be loaded. Check that it is accessible.".into(),
+            )
+        })?
+        .json()
+        .await
+        .map_err(|_| AppError::BadRequest("Steam returned an invalid wishlist response.".into()))?;
+    let mut app_ids: Vec<_> = response
+        .response
+        .items
+        .into_iter()
+        .map(|item| item.appid)
+        .collect();
+    app_ids.sort_unstable();
+    app_ids.dedup();
     if app_ids.is_empty() {
         return Err(AppError::BadRequest(
             "Steam did not expose any games from this wishlist. Check the link and try again."
@@ -798,8 +890,11 @@ async fn run_steam_wishlist_import(catalog: &Catalog, db: &crate::db::Db, path: 
             "Steam wishlist imports are limited to 250 games at a time.".into(),
         ));
     }
-    if let Some(progress) = catalog.import_jobs.lock().await.get_mut(&job_id) { progress.total = app_ids.len(); }
-    let mut imported = 0; let mut skipped = 0;
+    if let Some(progress) = catalog.import_jobs.lock().await.get_mut(&job_id) {
+        progress.total = app_ids.len();
+    }
+    let mut imported = 0;
+    let mut skipped = 0;
     for app_id in app_ids {
         match catalog.resolve(GameLink::Steam(app_id)).await {
             Ok(game) => {
@@ -808,9 +903,15 @@ async fn run_steam_wishlist_import(catalog: &Catalog, db: &crate::db::Db, path: 
             }
             Err(_) => skipped += 1,
         }
-        if let Some(progress) = catalog.import_jobs.lock().await.get_mut(&job_id) { progress.processed += 1; progress.imported = imported; progress.skipped = skipped; }
+        if let Some(progress) = catalog.import_jobs.lock().await.get_mut(&job_id) {
+            progress.processed += 1;
+            progress.imported = imported;
+            progress.skipped = skipped;
+        }
     }
-    if let Some(progress) = catalog.import_jobs.lock().await.get_mut(&job_id) { progress.complete = true; }
+    if let Some(progress) = catalog.import_jobs.lock().await.get_mut(&job_id) {
+        progress.complete = true;
+    }
     Ok(())
 }
 
@@ -939,6 +1040,15 @@ mod tests {
             "<a href=\"https://store.steampowered.com/app/not-a-game\">Bad</a>"
         );
         assert_eq!(steam_wishlist_app_ids(page), vec![570, 620]);
+    }
+
+    #[test]
+    fn extracts_a_steam_id_from_the_public_wishlist_page() {
+        assert_eq!(
+            steam_profile_id("profile: 76561198012345678"),
+            Some("76561198012345678".into())
+        );
+        assert_eq!(steam_profile_id("profile: 1234"), None);
     }
 
     #[tokio::test]
