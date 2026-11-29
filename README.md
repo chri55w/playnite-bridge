@@ -33,6 +33,16 @@ A [Playnite](https://playnite.link/) plugin with REST API, cross-PC game library
 - **Web dashboard** — monitor clients, browse library, manage connections
 - **Windows tray app** — sync backend runs silently in system tray
 
+### Dashboard and Library
+- **Cover and list views** — switch between cover art and a compact, sortable list with main-story HLTB time
+- **Cover-size control** — resize the cover grid to suit the display
+- **Library filters** — search by source, genre, tag, played state, HLTB duration, and hidden status
+- **Saved library views** — store and restore named combinations of filters, sorting, view mode, and cover size
+- **Game detail pages** — inspect metadata, playtime, tags, HLTB data, and external links without leaving the dashboard
+- **Pick something to play** — choose a random game from the current library filters
+- **Duplicate-aware browsing** — hidden games, including DuplicateHiderNG's `[DH]` entries, stay out of the library by default and can be shown on demand
+- **HowLongToBeat sync** — publishes the locally cached Playnite HowLongToBeat extension data so all dashboard clients can filter and view it
+
 ## Installation
 
 ### Plugin
@@ -106,7 +116,6 @@ Lightweight Rust server (~4.5MB binary):
 - **Tailscale** auto-detection for cross-network sync
 - **Web dashboard** with infinite scroll library browser
 - **Content-addressed image storage** on disk (~500MB for 600 games)
-- **Launch on Startup** toggle in dashboard settings
 - **Docker-compatible** (`--headless` mode)
 
 ## Building from Source
@@ -124,7 +133,7 @@ cd sync-backend && cargo build --release
 ### Tests
 ```bash
 cd tests && dotnet test          # 174 C# tests
-cd sync-backend && cargo test    # 10 Rust tests
+cd sync-backend && cargo test    # Rust tests
 ```
 
 ## Xbox Button / Handheld (FSE)
@@ -171,18 +180,16 @@ itad_api_key = "your-isthereanydeal-api-key"
 
 Keep the populated config private. In the dashboard's Wishlist tab, paste an IGDB
 game URL or a Steam store app URL, preview the match, then add it. The wishlist is
-shared across browsers that use this sync server. The optional
-[IsThereAnyDeal key](https://isthereanydeal.com/apps/) enables current lowest prices and
-deal links for games with a confirmed Steam match. Choose which stores count towards the
-lowest price in dashboard Settings.
+shared across browsers that use this sync server. Entries include their IGDB cover art and
+link to the game detail page. The optional [IsThereAnyDeal key](https://isthereanydeal.com/apps/)
+enables live lowest prices and deal links for games with a confirmed Steam match. In dashboard
+**Settings**, choose which stores count towards the lowest price; leaving all stores unchecked
+uses every store available in the configured region.
 
-## Additions in this fork
-
-The dashboard can show cached HowLongToBeat times and filter the Library by main-story length. Install the HowLongToBeat Playnite extension and download its game data first; Playnite Bridge reads that local cache and does not scrape HowLongToBeat directly.
+## Other additions in this fork
 
 - **Headless Linux backend** — runs the sync server without the Windows tray UI.
 - **Docker deployment** — Compose configuration with persistent SQLite and artwork storage.
 - **Reliable large-library pulls** — cursor pagination handles games updated in the same second.
-- **Library views** — switch the dashboard between cover-art and compact list views.
-- **CSV export** — download the current library search and source-filter results.
+- **CSV export** — download the current library result set.
 - **Verified backups** — create, verify, and restore archives containing the database and artwork.
