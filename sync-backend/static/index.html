@@ -258,9 +258,10 @@
                     <h2 id="wishlist-dialog-title">Add game</h2>
                     <label id="wishlist-url-label" for="wishlist-url">IGDB or Steam game link</label>
                     <div class="wishlist-input-row">
-                        <input id="wishlist-url" type="url" required maxlength="2048" placeholder="https://www.igdb.com/games/…">
+                        <input id="wishlist-url" type="text" required maxlength="2048" placeholder="Search IGDB or paste a game link">
                         <button id="wishlist-preview-button" class="btn-toolbar" type="submit">Preview</button>
                     </div>
+                    <div id="wishlist-search-results" class="wishlist-search-results" hidden></div>
                     <div id="wishlist-import-provider-row" hidden><label for="wishlist-import-provider">Provider</label><select id="wishlist-import-provider"><option value="steam">Steam</option></select><p class="wishlist-import-help">Steam must make the wishlist accessible. More providers can be added here later.</p><button id="wishlist-steam-import" class="btn-ghost" type="button">Import</button></div>
                     <div id="wishlist-preview" class="wishlist-preview" hidden><div id="wishlist-preview-game"></div><button id="wishlist-save" class="btn-toolbar" type="button">Add to wishlist</button></div>
                     <p id="wishlist-dialog-status" class="wishlist-status" role="status"></p>
@@ -374,6 +375,6 @@
 
     <div id="toast" class="toast"></div>
 
-    <script src="app.js?v=1.5.3-headless.37"></script>
+    <script src="app.js?v=1.5.3-headless.38"></script>
 </body>
 </html>

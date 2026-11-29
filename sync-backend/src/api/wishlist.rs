@@ -181,6 +181,10 @@ struct SteamMatch {
     game: Option<u64>,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WishlistSearchResult { name: String, url: String, cover_url: Option<String>, release_year: Option<String> }
+
 #[derive(Deserialize)]
 struct DealLookup {
     game: Option<DealGame>,
@@ -455,6 +459,20 @@ impl Catalog {
         })
     }
 
+    async fn search(&self, term: &str) -> AppResult<Vec<WishlistSearchResult>> {
+        let config = self.config.as_ref().ok_or_else(|| AppError::BadRequest("Add IGDB credentials to search games.".into()))?;
+        let safe = term.replace(['\\', '"'], " ");
+        let games: Vec<IgdbGame> = self.query(config, "games", format!(
+            "search \"{safe}\"; fields name,slug,first_release_date,cover.image_id,genres.name,platforms.name,external_games.uid,external_games.external_game_source.name; limit 10;"
+        )).await?;
+        Ok(games.into_iter().map(|game| WishlistSearchResult {
+            name: game.name,
+            url: format!("https://www.igdb.com/games/{}", game.slug),
+            cover_url: game.cover.filter(|cover| valid_slug(&cover.image_id)).map(|cover| format!("https://images.igdb.com/igdb/image/upload/t_cover_small/{}.jpg", cover.image_id)),
+            release_year: game.first_release_date.and_then(|value| chrono::DateTime::from_timestamp(value, 0)).map(|date| date.format("%Y").to_string()),
+        }).collect())
+    }
+
     async fn deal_game(&self, app_id: u32, key: &str) -> Option<DealGame> {
         let lookup: DealLookup = self
             .client
@@ -655,6 +673,9 @@ struct Import {
 }
 
 #[derive(Deserialize)]
+struct Search { q: String }
+
+#[derive(Deserialize)]
 struct SteamWishlistImport {
     url: String,
 }
@@ -693,6 +714,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/", get(list).post(save))
         .route("/preview", post(preview))
+        .route("/search", post(search))
         .route("/import-steam", post(import_steam_wishlist))
         .route("/import-steam/{job_id}", get(steam_import_status))
         .route("/order", put(reorder))
@@ -785,6 +807,12 @@ async fn preview(
             .resolve(parse_link(&input.url)?)
             .await?,
     ))
+}
+
+async fn search(State(state): State<AppState>, Json(input): Json<Search>) -> AppResult<Json<Vec<WishlistSearchResult>>> {
+    let term = input.q.trim();
+    if term.len() < 2 { return Ok(Json(vec![])); }
+    Ok(Json(state.wishlist_catalog.search(term).await?))
 }
 
 async fn import_steam_wishlist(

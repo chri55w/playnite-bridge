@@ -588,6 +588,7 @@ const wishlistUrl = document.getElementById('wishlist-url');
 const wishlistStatus = document.getElementById('wishlist-status');
 const wishlistDialogStatus = document.getElementById('wishlist-dialog-status');
 const wishlistPreview = document.getElementById('wishlist-preview');
+const wishlistSearchResults = document.getElementById('wishlist-search-results');
 const wishlistSave = document.getElementById('wishlist-save');
 let pendingWishlistGame = null;
 
@@ -808,6 +809,23 @@ wishlistUrl.addEventListener('input', () => {
     pendingWishlistGame = null;
     wishlistPreview.hidden = true;
     wishlistDialogStatus.textContent = '';
+    const term = wishlistUrl.value.trim();
+    if (/^https?:\/\//i.test(term) || term.length < 2) { wishlistSearchResults.hidden = true; return; }
+    clearTimeout(wishlistUrl.searchTimer);
+    wishlistUrl.searchTimer = setTimeout(async () => {
+        try {
+            const results = await api('/wishlist/search', { method: 'POST', body: JSON.stringify({ q: term }) });
+            if (term !== wishlistUrl.value.trim()) return;
+            wishlistSearchResults.replaceChildren();
+            for (const result of results) {
+                const button = document.createElement('button'); button.type = 'button'; button.className = 'wishlist-search-result';
+                button.textContent = `${result.name}${result.releaseYear ? ` (${result.releaseYear})` : ''}`;
+                button.addEventListener('click', () => { wishlistUrl.value = result.url; wishlistSearchResults.hidden = true; document.getElementById('wishlist-import').requestSubmit(); });
+                wishlistSearchResults.append(button);
+            }
+            wishlistSearchResults.hidden = !results.length;
+        } catch (_) { wishlistSearchResults.hidden = true; }
+    }, 300);
 });
 
 document.getElementById('wishlist-import').addEventListener('submit', async event => {

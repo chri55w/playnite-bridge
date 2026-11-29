@@ -587,6 +587,9 @@ body {
     border-radius: var(--radius);
     font: inherit;
 }
+.wishlist-search-results { max-height: 250px; overflow: auto; margin-top: 8px; border: 1px solid var(--border); border-radius: var(--radius); }
+.wishlist-search-result { display: block; width: 100%; padding: 8px; border: 0; border-bottom: 1px solid var(--border); background: var(--surface); color: var(--text-bright); text-align: left; cursor: pointer; }
+.wishlist-search-result:hover { background: var(--surface-active); }
 .wishlist-status { margin: 12px 0; }
 .wishlist-status:empty { display: none; }
 #wishlist-import-progress { width: 180px; height: 8px; margin-right: 8px; vertical-align: middle; accent-color: var(--accent); }
