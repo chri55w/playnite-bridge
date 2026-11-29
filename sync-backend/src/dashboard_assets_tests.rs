@@ -81,3 +81,12 @@ fn library_can_save_and_restore_named_views() {
     assert!(DASHBOARD_JS.contains("async function applySavedLibraryView()"));
     assert!(DASHBOARD_JS.contains("function deleteSavedLibraryView()"));
 }
+
+#[test]
+fn library_can_pick_a_random_game_with_the_current_filters() {
+    assert!(DASHBOARD_HTML.contains("id=\"games-pick-random\""));
+    assert!(DASHBOARD_JS.contains("async function pickRandomGame()"));
+    assert!(DASHBOARD_JS.contains("gamesQuery(1, 0)"));
+    assert!(DASHBOARD_JS.contains("Math.floor(Math.random() * firstPage.total)"));
+    assert!(DASHBOARD_JS.contains("openGameDetail(game.id)"));
+}

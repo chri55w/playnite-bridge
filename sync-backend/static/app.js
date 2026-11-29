@@ -707,6 +707,30 @@ async function downloadGamesCsv() {
     }
 }
 
+async function pickRandomGame() {
+    const button = document.getElementById('games-pick-random');
+    button.disabled = true;
+    button.textContent = 'Picking…';
+    try {
+        const firstPage = await api(`/games?${gamesQuery(1, 0)}`);
+        if (!firstPage.total) {
+            toast('No games match the current filters.');
+            return;
+        }
+        const offset = Math.floor(Math.random() * firstPage.total);
+        const result = offset === 0 ? firstPage : await api(`/games?${gamesQuery(1, offset)}`);
+        const game = result.games[0];
+        if (!game) throw new Error('The selected game could not be loaded');
+        openGameDetail(game.id);
+    } catch (e) {
+        console.error('Random game pick failed:', e);
+        toast(`Could not pick a game: ${e.message}`);
+    } finally {
+        button.disabled = false;
+        button.textContent = 'Pick something';
+    }
+}
+
 async function loadGames(reset = true) {
     if (reset) {
         gamesOffset = 0;
@@ -776,6 +800,7 @@ document.getElementById('cover-size')?.addEventListener('input', (event) => setC
 document.getElementById('games-view-covers')?.addEventListener('click', () => setGamesView('covers'));
 document.getElementById('games-view-list')?.addEventListener('click', () => setGamesView('list'));
 document.getElementById('games-download-csv')?.addEventListener('click', downloadGamesCsv);
+document.getElementById('games-pick-random')?.addEventListener('click', pickRandomGame);
 document.getElementById('game-saved-view')?.addEventListener('change', applySavedLibraryView);
 document.getElementById('games-save-view')?.addEventListener('click', saveCurrentLibraryView);
 document.getElementById('games-delete-view')?.addEventListener('click', deleteSavedLibraryView);
