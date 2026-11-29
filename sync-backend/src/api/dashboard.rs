@@ -1,12 +1,8 @@
-use axum::{
-    extract::State,
-    routing::get,
-    Json, Router,
-};
 use crate::api::AppState;
 use crate::db;
 use crate::error::{AppError, AppResult};
 use crate::models::{DashboardOverview, SyncLogEntry};
+use axum::{extract::State, routing::get, Json, Router};
 
 pub fn routes() -> Router<AppState> {
     Router::new()
@@ -14,9 +10,7 @@ pub fn routes() -> Router<AppState> {
         .route("/dashboard/sync-log", get(sync_log))
 }
 
-async fn overview(
-    State(state): State<AppState>,
-) -> AppResult<Json<DashboardOverview>> {
+async fn overview(State(state): State<AppState>) -> AppResult<Json<DashboardOverview>> {
     let db = state.db.clone();
 
     let result = tokio::task::spawn_blocking(move || {
@@ -39,16 +33,17 @@ async fn overview(
             unsyncable_games,
             pending_clients,
         })
-    }).await.map_err(|e| AppError::Internal(e.to_string()))??;
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))??;
 
     Ok(Json(result))
 }
 
-async fn sync_log(
-    State(state): State<AppState>,
-) -> AppResult<Json<Vec<SyncLogEntry>>> {
+async fn sync_log(State(state): State<AppState>) -> AppResult<Json<Vec<SyncLogEntry>>> {
     let db = state.db.clone();
-    let entries = tokio::task::spawn_blocking(move || get_recent_syncs(&db, 100)).await
+    let entries = tokio::task::spawn_blocking(move || get_recent_syncs(&db, 100))
+        .await
         .map_err(|e| AppError::Internal(e.to_string()))??;
     Ok(Json(entries))
 }
@@ -61,22 +56,24 @@ fn get_recent_syncs(db: &db::Db, limit: i64) -> AppResult<Vec<SyncLogEntry>> {
          FROM sync_log sl
          JOIN clients c ON sl.client_id = c.id
          ORDER BY sl.started_at DESC
-         LIMIT ?1"
+         LIMIT ?1",
     )?;
 
-    let entries = stmt.query_map(rusqlite::params![limit], |row| {
-        Ok(SyncLogEntry {
-            id: row.get(0)?,
-            client_name: row.get(1)?,
-            entity_type: row.get(2)?,
-            direction: row.get(3)?,
-            record_count: row.get(4)?,
-            status: row.get(5)?,
-            error_message: row.get(6)?,
-            started_at: row.get(7)?,
-            completed_at: row.get(8)?,
-        })
-    })?.collect::<Result<Vec<_>, _>>()?;
+    let entries = stmt
+        .query_map(rusqlite::params![limit], |row| {
+            Ok(SyncLogEntry {
+                id: row.get(0)?,
+                client_name: row.get(1)?,
+                entity_type: row.get(2)?,
+                direction: row.get(3)?,
+                record_count: row.get(4)?,
+                status: row.get(5)?,
+                error_message: row.get(6)?,
+                started_at: row.get(7)?,
+                completed_at: row.get(8)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
 
     Ok(entries)
 }

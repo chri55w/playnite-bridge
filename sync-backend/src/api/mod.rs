@@ -1,17 +1,17 @@
 pub mod auth;
 pub mod clients;
+pub mod dashboard;
 pub mod games;
 pub mod images;
 pub mod sync;
-pub mod dashboard;
 pub mod wishlist;
 
-use axum::{Router, middleware};
+use crate::db::Db;
+use crate::models::NetworkInfo;
+use axum::{middleware, Router};
 use std::path::PathBuf;
 use tower_http::cors::CorsLayer;
 use tower_http::services::ServeDir;
-use crate::db::Db;
-use crate::models::NetworkInfo;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -29,7 +29,10 @@ pub fn router(state: AppState, static_dir: Option<&str>) -> Router {
         .merge(clients::routes())
         .merge(sync::routes())
         .merge(images::routes())
-        .layer(middleware::from_fn_with_state(state.clone(), auth::require_auth))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            auth::require_auth,
+        ))
         .with_state(state.clone());
 
     // Public endpoints (dashboard, games, network, connection flow)

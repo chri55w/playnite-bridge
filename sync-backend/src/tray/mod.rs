@@ -1,8 +1,11 @@
+use crate::autostart;
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
-use tao::window::{Window, WindowBuilder, Icon};
-use tray_icon::{TrayIconBuilder, menu::{Menu, MenuEvent, MenuItem, CheckMenuItem, PredefinedMenuItem}};
-use crate::autostart;
+use tao::window::{Icon, Window, WindowBuilder};
+use tray_icon::{
+    menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem},
+    TrayIconBuilder,
+};
 use wry::WebView;
 use wry::WebViewBuilder;
 
@@ -18,14 +21,14 @@ enum UserEvent {
 }
 
 pub fn run(port: u16) -> Result<(), Box<dyn std::error::Error>> {
-    let event_loop = EventLoopBuilder::<UserEvent>::with_user_event()
-        .build();
+    let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let proxy = event_loop.create_proxy();
 
     // Build tray menu
     let menu = Menu::new();
     let item_open = MenuItem::new("Open Dashboard", true, None);
-    let item_autostart = CheckMenuItem::new("Start with Windows", true, autostart::is_enabled(), None);
+    let item_autostart =
+        CheckMenuItem::new("Start with Windows", true, autostart::is_enabled(), None);
     let item_quit = MenuItem::new("Quit", true, None);
     menu.append(&item_open)?;
     menu.append(&PredefinedMenuItem::separator())?;
@@ -86,9 +89,16 @@ pub fn run(port: u16) -> Result<(), Box<dyn std::error::Error>> {
             Event::UserEvent(UserEvent::ToggleAutostart) => {
                 // CheckMenuItem already flipped its visual state by the time we get here.
                 let now_enabled = item_autostart.is_checked();
-                let result = if now_enabled { autostart::enable() } else { autostart::disable() };
+                let result = if now_enabled {
+                    autostart::enable()
+                } else {
+                    autostart::disable()
+                };
                 match result {
-                    Ok(_) => tracing::info!("Autostart {}", if now_enabled { "enabled" } else { "disabled" }),
+                    Ok(_) => tracing::info!(
+                        "Autostart {}",
+                        if now_enabled { "enabled" } else { "disabled" }
+                    ),
                     Err(e) => {
                         tracing::error!("Failed to update autostart: {e}");
                         item_autostart.set_checked(!now_enabled);
@@ -99,7 +109,10 @@ pub fn run(port: u16) -> Result<(), Box<dyn std::error::Error>> {
                 tracing::info!("Quit requested");
                 *control_flow = ControlFlow::Exit;
             }
-            Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
+            Event::WindowEvent {
+                event: WindowEvent::CloseRequested,
+                ..
+            } => {
                 // Drop webview first (must be dropped before window)
                 dashboard_webview.take();
                 dashboard_window.take();
@@ -126,9 +139,7 @@ fn create_window(
 
     let window = builder.build(event_loop)?;
 
-    let webview = WebViewBuilder::new()
-        .with_url(url)
-        .build(&window)?;
+    let webview = WebViewBuilder::new().with_url(url).build(&window)?;
 
     Ok((window, webview))
 }
@@ -154,7 +165,10 @@ fn create_tray_icon() -> tray_icon::Icon {
     let size = 16u32;
     let mut rgba = vec![0u8; (size * size * 4) as usize];
     for i in 0..(size * size) as usize {
-        rgba[i * 4] = 61; rgba[i * 4 + 1] = 107; rgba[i * 4 + 2] = 255; rgba[i * 4 + 3] = 255;
+        rgba[i * 4] = 61;
+        rgba[i * 4 + 1] = 107;
+        rgba[i * 4 + 2] = 255;
+        rgba[i * 4 + 3] = 255;
     }
     tray_icon::Icon::from_rgba(rgba, size, size).expect("Failed to create tray icon")
 }

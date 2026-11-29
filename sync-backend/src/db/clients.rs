@@ -25,8 +25,13 @@ pub fn insert(db: &Db, client: &Client) -> AppResult<()> {
         "INSERT INTO clients (id, name, api_key, status, ip_address, playnite_version, created_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
         rusqlite::params![
-            client.id, client.name, client.api_key, client.status,
-            client.ip_address, client.playnite_version, client.created_at,
+            client.id,
+            client.name,
+            client.api_key,
+            client.status,
+            client.ip_address,
+            client.playnite_version,
+            client.created_at,
         ],
     )?;
     Ok(())
@@ -35,7 +40,9 @@ pub fn insert(db: &Db, client: &Client) -> AppResult<()> {
 pub fn find_by_api_key(db: &Db, api_key: &str) -> AppResult<Option<Client>> {
     let conn = db.lock().unwrap();
     let sql = format!("SELECT {CLIENT_COLS} FROM clients WHERE api_key = ?1 AND status = 'active'");
-    let result = conn.prepare(&sql)?.query_row(rusqlite::params![api_key], client_from_row);
+    let result = conn
+        .prepare(&sql)?
+        .query_row(rusqlite::params![api_key], client_from_row);
     match result {
         Ok(c) => Ok(Some(c)),
         Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
@@ -46,7 +53,9 @@ pub fn find_by_api_key(db: &Db, api_key: &str) -> AppResult<Option<Client>> {
 pub fn find_by_id(db: &Db, id: &str) -> AppResult<Option<Client>> {
     let conn = db.lock().unwrap();
     let sql = format!("SELECT {CLIENT_COLS} FROM clients WHERE id = ?1");
-    let result = conn.prepare(&sql)?.query_row(rusqlite::params![id], client_from_row);
+    let result = conn
+        .prepare(&sql)?
+        .query_row(rusqlite::params![id], client_from_row);
     match result {
         Ok(c) => Ok(Some(c)),
         Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
@@ -58,7 +67,9 @@ pub fn list(db: &Db) -> AppResult<Vec<Client>> {
     let conn = db.lock().unwrap();
     let sql = format!("SELECT {CLIENT_COLS} FROM clients ORDER BY created_at DESC");
     let mut stmt = conn.prepare(&sql)?;
-    let clients = stmt.query_map([], client_from_row)?.collect::<Result<Vec<_>, _>>()?;
+    let clients = stmt
+        .query_map([], client_from_row)?
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(clients)
 }
 
@@ -67,23 +78,29 @@ pub fn list_summaries(db: &Db) -> AppResult<Vec<ClientSummary>> {
     let mut stmt = conn.prepare(
         "SELECT id, name, game_count, last_seen, last_sync, status FROM clients WHERE status = 'active' ORDER BY last_seen DESC"
     )?;
-    let summaries = stmt.query_map([], |row| {
-        Ok(ClientSummary {
-            id: row.get(0)?,
-            name: row.get(1)?,
-            game_count: row.get(2)?,
-            last_seen: row.get(3)?,
-            last_sync: row.get(4)?,
-        })
-    })?.collect::<Result<Vec<_>, _>>()?;
+    let summaries = stmt
+        .query_map([], |row| {
+            Ok(ClientSummary {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                game_count: row.get(2)?,
+                last_seen: row.get(3)?,
+                last_sync: row.get(4)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(summaries)
 }
 
 pub fn list_pending(db: &Db) -> AppResult<Vec<Client>> {
     let conn = db.lock().unwrap();
-    let sql = format!("SELECT {CLIENT_COLS} FROM clients WHERE status = 'pending' ORDER BY created_at DESC");
+    let sql = format!(
+        "SELECT {CLIENT_COLS} FROM clients WHERE status = 'pending' ORDER BY created_at DESC"
+    );
     let mut stmt = conn.prepare(&sql)?;
-    let clients = stmt.query_map([], client_from_row)?.collect::<Result<Vec<_>, _>>()?;
+    let clients = stmt
+        .query_map([], client_from_row)?
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(clients)
 }
 
@@ -93,7 +110,10 @@ pub fn approve(db: &Db, client_id: &str) -> AppResult<String> {
     use rand::Rng;
     let mut rng = rand::thread_rng();
     let bytes: [u8; 24] = rng.gen();
-    let api_key = format!("pbs_{}", bytes.iter().map(|b| format!("{b:02x}")).collect::<String>());
+    let api_key = format!(
+        "pbs_{}",
+        bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()
+    );
 
     let changed = conn.execute(
         "UPDATE clients SET status = 'active', api_key = ?2 WHERE id = ?1 AND status = 'pending'",
@@ -127,20 +147,48 @@ pub fn update_last_seen(db: &Db, client_id: &str, ip: Option<&str>) -> AppResult
 /// IMPORTANT: If you add a new table with client_id FK, add a DELETE here too.
 pub fn delete(db: &Db, client_id: &str) -> AppResult<bool> {
     let conn = db.lock().unwrap();
-    conn.execute("DELETE FROM client_games WHERE client_id = ?1", rusqlite::params![client_id])?;
-    conn.execute("DELETE FROM sync_cursors WHERE client_id = ?1", rusqlite::params![client_id])?;
-    conn.execute("DELETE FROM sync_log WHERE client_id = ?1", rusqlite::params![client_id])?;
-    conn.execute("DELETE FROM client_commands WHERE client_id = ?1", rusqlite::params![client_id])?;
-    conn.execute("DELETE FROM game_aliases WHERE client_id = ?1", rusqlite::params![client_id])?;
-    conn.execute("DELETE FROM collection_tombstones WHERE removed_by = ?1", rusqlite::params![client_id])?;
-    conn.execute("DELETE FROM play_sessions WHERE client_id = ?1", rusqlite::params![client_id])?;
-    let changed = conn.execute("DELETE FROM clients WHERE id = ?1", rusqlite::params![client_id])?;
+    conn.execute(
+        "DELETE FROM client_games WHERE client_id = ?1",
+        rusqlite::params![client_id],
+    )?;
+    conn.execute(
+        "DELETE FROM sync_cursors WHERE client_id = ?1",
+        rusqlite::params![client_id],
+    )?;
+    conn.execute(
+        "DELETE FROM sync_log WHERE client_id = ?1",
+        rusqlite::params![client_id],
+    )?;
+    conn.execute(
+        "DELETE FROM client_commands WHERE client_id = ?1",
+        rusqlite::params![client_id],
+    )?;
+    conn.execute(
+        "DELETE FROM game_aliases WHERE client_id = ?1",
+        rusqlite::params![client_id],
+    )?;
+    conn.execute(
+        "DELETE FROM collection_tombstones WHERE removed_by = ?1",
+        rusqlite::params![client_id],
+    )?;
+    conn.execute(
+        "DELETE FROM play_sessions WHERE client_id = ?1",
+        rusqlite::params![client_id],
+    )?;
+    let changed = conn.execute(
+        "DELETE FROM clients WHERE id = ?1",
+        rusqlite::params![client_id],
+    )?;
     Ok(changed > 0)
 }
 
 pub fn pending_count(db: &Db) -> AppResult<i64> {
     let conn = db.lock().unwrap();
-    Ok(conn.query_row("SELECT COUNT(*) FROM clients WHERE status = 'pending'", [], |row| row.get(0))?)
+    Ok(conn.query_row(
+        "SELECT COUNT(*) FROM clients WHERE status = 'pending'",
+        [],
+        |row| row.get(0),
+    )?)
 }
 
 pub fn cleanup_stale_pending(db: &Db) -> AppResult<usize> {

@@ -1,25 +1,23 @@
+use crate::api::AppState;
+use crate::db;
+use crate::error::{AppError, AppResult};
 use axum::{
     body::Bytes,
     extract::{Path, State},
-    http::{HeaderMap, StatusCode, header},
+    http::{header, HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, put},
     Router,
 };
-use crate::api::AppState;
-use crate::db;
-use crate::error::{AppError, AppResult};
 
 /// Protected routes (require client auth)
 pub fn routes() -> Router<AppState> {
-    Router::new()
-        .route("/images/{hash}", put(upload_image))
+    Router::new().route("/images/{hash}", put(upload_image))
 }
 
 /// Public routes (hash is unguessable)
 pub fn public_routes() -> Router<AppState> {
-    Router::new()
-        .route("/images/{hash}", get(download_image))
+    Router::new().route("/images/{hash}", get(download_image))
 }
 
 async fn upload_image(
@@ -42,9 +40,9 @@ async fn upload_image(
     }
 
     let data_dir = state.data_dir.clone();
-    tokio::task::spawn_blocking(move || {
-        db::images::store(&data_dir, &hash, &body)
-    }).await.map_err(|e| AppError::Internal(e.to_string()))??;
+    tokio::task::spawn_blocking(move || db::images::store(&data_dir, &hash, &body))
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))??;
 
     Ok(StatusCode::NO_CONTENT.into_response())
 }
@@ -58,16 +56,19 @@ async fn download_image(
     }
 
     let data_dir = state.data_dir.clone();
-    let bytes = tokio::task::spawn_blocking(move || {
-        db::images::load(&data_dir, &hash)
-    }).await.map_err(|e| AppError::Internal(e.to_string()))??;
+    let bytes = tokio::task::spawn_blocking(move || db::images::load(&data_dir, &hash))
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))??;
 
     // Detect content type from magic bytes
     let content_type = detect_content_type(&bytes);
 
     let mut headers = HeaderMap::new();
     headers.insert(header::CONTENT_TYPE, content_type.parse().unwrap());
-    headers.insert(header::CACHE_CONTROL, "public, max-age=31536000, immutable".parse().unwrap());
+    headers.insert(
+        header::CACHE_CONTROL,
+        "public, max-age=31536000, immutable".parse().unwrap(),
+    );
 
     Ok((headers, bytes).into_response())
 }

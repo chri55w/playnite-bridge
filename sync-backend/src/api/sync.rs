@@ -1,14 +1,14 @@
+use crate::api::auth::client_id_from_token;
+use crate::api::AppState;
+use crate::db;
+use crate::error::{AppError, AppResult};
+use crate::models::*;
 use axum::{
     extract::{Path, Query, State},
     http::HeaderMap,
     routing::{get, post},
     Json, Router,
 };
-use crate::api::auth::client_id_from_token;
-use crate::api::AppState;
-use crate::db;
-use crate::error::{AppError, AppResult};
-use crate::models::*;
 
 pub fn routes() -> Router<AppState> {
     Router::new()
@@ -37,7 +37,9 @@ async fn get_autostart() -> Json<serde_json::Value> {
 }
 
 #[derive(serde::Deserialize)]
-struct AutostartRequest { enabled: bool }
+struct AutostartRequest {
+    enabled: bool,
+}
 
 async fn set_autostart(Json(req): Json<AutostartRequest>) -> AppResult<Json<serde_json::Value>> {
     if req.enabled {
@@ -45,7 +47,9 @@ async fn set_autostart(Json(req): Json<AutostartRequest>) -> AppResult<Json<serd
     } else {
         remove_autostart_shortcut()?;
     }
-    Ok(Json(serde_json::json!({"ok": true, "enabled": req.enabled})))
+    Ok(Json(
+        serde_json::json!({"ok": true, "enabled": req.enabled}),
+    ))
 }
 
 fn startup_shortcut_path() -> std::path::PathBuf {
@@ -81,7 +85,9 @@ fn create_autostart_shortcut() -> AppResult<()> {
         .map_err(|e| AppError::Internal(e.to_string()))?;
 
     if !output.status.success() {
-        return Err(AppError::Internal("Failed to create startup shortcut".into()));
+        return Err(AppError::Internal(
+            "Failed to create startup shortcut".into(),
+        ));
     }
     tracing::info!("Autostart enabled");
     Ok(())
@@ -101,26 +107,38 @@ async fn push(
     headers: HeaderMap,
     Json(req): Json<SyncPushRequest>,
 ) -> AppResult<Json<SyncPushResponse>> {
-    let auth = headers.get("authorization").and_then(|v| v.to_str().ok()).unwrap_or("");
+    let auth = headers
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
     let db = state.db.clone();
     let auth_owned = auth.to_string();
 
     let data_dir = state.data_dir.clone();
     let result = tokio::task::spawn_blocking(move || {
-        let client_id = client_id_from_token(&db, &auth_owned)
-            .ok_or_else(|| AppError::Unauthorized)?;
+        let client_id =
+            client_id_from_token(&db, &auth_owned).ok_or_else(|| AppError::Unauthorized)?;
         db::clients::update_last_seen(&db, &client_id, None)?;
 
         match req.entity_type.as_str() {
             "games" => push_games(&db, &client_id, &req, &data_dir),
-            other => Err(AppError::BadRequest(format!("Unknown entity_type: {other}"))),
+            other => Err(AppError::BadRequest(format!(
+                "Unknown entity_type: {other}"
+            ))),
         }
-    }).await.map_err(|e| AppError::Internal(e.to_string()))??;
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))??;
 
     Ok(Json(result))
 }
 
-fn push_games(db: &db::Db, client_id: &str, req: &SyncPushRequest, data_dir: &std::path::Path) -> AppResult<SyncPushResponse> {
+fn push_games(
+    db: &db::Db,
+    client_id: &str,
+    req: &SyncPushRequest,
+    data_dir: &std::path::Path,
+) -> AppResult<SyncPushResponse> {
     let mut accepted = 0;
     let mut skipped = 0;
     let mut conflicts = 0;
@@ -130,9 +148,15 @@ fn push_games(db: &db::Db, client_id: &str, req: &SyncPushRequest, data_dir: &st
         match serde_json::from_value::<Game>(item.clone()) {
             Ok(game) => {
                 // Collect image hashes from pushed games
-                if let Some(ref h) = game.cover_hash { image_hashes.insert(h.clone()); }
-                if let Some(ref h) = game.icon_hash { image_hashes.insert(h.clone()); }
-                if let Some(ref h) = game.background_hash { image_hashes.insert(h.clone()); }
+                if let Some(ref h) = game.cover_hash {
+                    image_hashes.insert(h.clone());
+                }
+                if let Some(ref h) = game.icon_hash {
+                    image_hashes.insert(h.clone());
+                }
+                if let Some(ref h) = game.background_hash {
+                    image_hashes.insert(h.clone());
+                }
 
                 match db::games::upsert(db, &game, client_id)? {
                     Some(canonical_id) => {
@@ -141,8 +165,12 @@ fn push_games(db: &db::Db, client_id: &str, req: &SyncPushRequest, data_dir: &st
                     }
                     None => {
                         if skipped < 3 {
-                            tracing::warn!("Skipped game '{}': source={:?} game_id={:?}",
-                                game.name, game.source, game.game_id);
+                            tracing::warn!(
+                                "Skipped game '{}': source={:?} game_id={:?}",
+                                game.name,
+                                game.source,
+                                game.game_id
+                            );
                         }
                         skipped += 1;
                     }
@@ -151,7 +179,11 @@ fn push_games(db: &db::Db, client_id: &str, req: &SyncPushRequest, data_dir: &st
             Err(e) => {
                 if conflicts < 3 {
                     let preview = item.to_string();
-                    let preview = if preview.len() > 200 { &preview[..200] } else { &preview };
+                    let preview = if preview.len() > 200 {
+                        &preview[..200]
+                    } else {
+                        &preview
+                    };
                     tracing::warn!("Failed to parse game: {e} | JSON: {preview}");
                 }
                 conflicts += 1;
@@ -165,7 +197,8 @@ fn push_games(db: &db::Db, client_id: &str, req: &SyncPushRequest, data_dir: &st
     }
 
     // Find which image hashes the backend doesn't have on disk
-    let missing_images: Vec<String> = image_hashes.into_iter()
+    let missing_images: Vec<String> = image_hashes
+        .into_iter()
         .filter(|h| !db::images::exists(data_dir, h))
         .collect();
 
@@ -179,7 +212,8 @@ fn push_games(db: &db::Db, client_id: &str, req: &SyncPushRequest, data_dir: &st
         )?;
         let game_count: i64 = conn.query_row(
             "SELECT COUNT(*) FROM client_games WHERE client_id = ?1",
-            rusqlite::params![client_id], |row| row.get(0),
+            rusqlite::params![client_id],
+            |row| row.get(0),
         )?;
         conn.execute(
             "UPDATE clients SET last_sync = ?2, game_count = ?3 WHERE id = ?1",
@@ -192,10 +226,21 @@ fn push_games(db: &db::Db, client_id: &str, req: &SyncPushRequest, data_dir: &st
         )?;
     }
 
-    Ok(SyncPushResponse { accepted, skipped, conflicts, new_cursor: now, missing_images })
+    Ok(SyncPushResponse {
+        accepted,
+        skipped,
+        conflicts,
+        new_cursor: now,
+        missing_images,
+    })
 }
 
-fn upsert_client_game(db: &db::Db, client_id: &str, canonical_id: &str, game: &Game) -> AppResult<()> {
+fn upsert_client_game(
+    db: &db::Db,
+    client_id: &str,
+    canonical_id: &str,
+    game: &Game,
+) -> AppResult<()> {
     let conn = db.lock().unwrap();
     let now = chrono::Utc::now().to_rfc3339();
     conn.execute(
@@ -216,25 +261,39 @@ async fn pull(
     headers: HeaderMap,
     Query(query): Query<SyncPullQuery>,
 ) -> AppResult<Json<SyncPullResponse>> {
-    let auth = headers.get("authorization").and_then(|v| v.to_str().ok()).unwrap_or("");
+    let auth = headers
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
     let db = state.db.clone();
     let auth_owned = auth.to_string();
 
     let result = tokio::task::spawn_blocking(move || {
-        let _client_id = client_id_from_token(&db, &auth_owned)
-            .ok_or_else(|| AppError::Unauthorized)?;
+        let _client_id =
+            client_id_from_token(&db, &auth_owned).ok_or_else(|| AppError::Unauthorized)?;
         let since = query.since.as_deref().unwrap_or("1970-01-01T00:00:00Z");
         let limit = query.limit.unwrap_or(500);
 
         match query.entity_type.as_deref().unwrap_or("games") {
             "games" => {
                 let (games, has_more, cursor) = db::games::changed_since(&db, since, limit)?;
-                let items = games.into_iter().map(|g| serde_json::to_value(g).unwrap_or_default()).collect();
-                Ok(SyncPullResponse { items, cursor, has_more })
+                let items = games
+                    .into_iter()
+                    .map(|g| serde_json::to_value(g).unwrap_or_default())
+                    .collect();
+                Ok(SyncPullResponse {
+                    items,
+                    cursor,
+                    has_more,
+                })
             }
-            other => Err(AppError::BadRequest(format!("Unknown entity_type: {other}"))),
+            other => Err(AppError::BadRequest(format!(
+                "Unknown entity_type: {other}"
+            ))),
         }
-    }).await.map_err(|e| AppError::Internal(e.to_string()))??;
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))??;
 
     Ok(Json(result))
 }
@@ -243,22 +302,32 @@ async fn status(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> AppResult<Json<serde_json::Value>> {
-    let auth = headers.get("authorization").and_then(|v| v.to_str().ok()).unwrap_or("");
+    let auth = headers
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
     let db = state.db.clone();
     let auth_owned = auth.to_string();
 
     let result = tokio::task::spawn_blocking(move || {
-        let client_id = client_id_from_token(&db, &auth_owned)
-            .ok_or_else(|| AppError::Unauthorized)?;
+        let client_id =
+            client_id_from_token(&db, &auth_owned).ok_or_else(|| AppError::Unauthorized)?;
         let conn = db.lock().unwrap();
-        let mut stmt = conn.prepare("SELECT entity_type, last_sync_at FROM sync_cursors WHERE client_id = ?1")?;
-        let cursors: serde_json::Map<String, serde_json::Value> = stmt.query_map(
-            rusqlite::params![client_id], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
-        )?.collect::<Result<Vec<_>, _>>()?.into_iter()
-            .map(|(k, v)| (k, serde_json::Value::String(v))).collect();
+        let mut stmt = conn
+            .prepare("SELECT entity_type, last_sync_at FROM sync_cursors WHERE client_id = ?1")?;
+        let cursors: serde_json::Map<String, serde_json::Value> = stmt
+            .query_map(rusqlite::params![client_id], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })?
+            .collect::<Result<Vec<_>, _>>()?
+            .into_iter()
+            .map(|(k, v)| (k, serde_json::Value::String(v)))
+            .collect();
 
         Ok::<_, AppError>(serde_json::json!({ "client_id": client_id, "cursors": cursors }))
-    }).await.map_err(|e| AppError::Internal(e.to_string()))??;
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))??;
 
     Ok(Json(result))
 }
@@ -269,23 +338,35 @@ async fn get_commands(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> AppResult<Json<Vec<ClientCommand>>> {
-    let auth = headers.get("authorization").and_then(|v| v.to_str().ok()).unwrap_or("");
+    let auth = headers
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
     let db = state.db.clone();
     let auth_owned = auth.to_string();
 
     let cmds = tokio::task::spawn_blocking(move || {
-        let client_id = client_id_from_token(&db, &auth_owned)
-            .ok_or_else(|| AppError::Unauthorized)?;
+        let client_id =
+            client_id_from_token(&db, &auth_owned).ok_or_else(|| AppError::Unauthorized)?;
         let conn = db.lock().unwrap();
         let mut stmt = conn.prepare(
             "SELECT id, command, payload, created_at FROM client_commands
-             WHERE client_id = ?1 AND acknowledged_at IS NULL ORDER BY id"
+             WHERE client_id = ?1 AND acknowledged_at IS NULL ORDER BY id",
         )?;
-        let cmds = stmt.query_map(rusqlite::params![client_id], |row| {
-            Ok(ClientCommand { id: row.get(0)?, command: row.get(1)?, payload: row.get(2)?, created_at: row.get(3)? })
-        })?.collect::<Result<Vec<_>, _>>()?;
+        let cmds = stmt
+            .query_map(rusqlite::params![client_id], |row| {
+                Ok(ClientCommand {
+                    id: row.get(0)?,
+                    command: row.get(1)?,
+                    payload: row.get(2)?,
+                    created_at: row.get(3)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
         Ok::<_, AppError>(cmds)
-    }).await.map_err(|e| AppError::Internal(e.to_string()))??;
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))??;
 
     Ok(Json(cmds))
 }
@@ -295,22 +376,29 @@ async fn ack_command(
     headers: HeaderMap,
     Path(cmd_id): Path<i64>,
 ) -> AppResult<Json<serde_json::Value>> {
-    let auth = headers.get("authorization").and_then(|v| v.to_str().ok()).unwrap_or("");
+    let auth = headers
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
     let db = state.db.clone();
     let auth_owned = auth.to_string();
 
     tokio::task::spawn_blocking(move || {
-        let client_id = client_id_from_token(&db, &auth_owned)
-            .ok_or_else(|| AppError::Unauthorized)?;
+        let client_id =
+            client_id_from_token(&db, &auth_owned).ok_or_else(|| AppError::Unauthorized)?;
         let conn = db.lock().unwrap();
         let changed = conn.execute(
             "UPDATE client_commands SET acknowledged_at = datetime('now')
              WHERE id = ?1 AND client_id = ?2 AND acknowledged_at IS NULL",
             rusqlite::params![cmd_id, client_id],
         )?;
-        if changed == 0 { return Err(AppError::NotFound("Command not found".into())); }
+        if changed == 0 {
+            return Err(AppError::NotFound("Command not found".into()));
+        }
         Ok::<_, AppError>(())
-    }).await.map_err(|e| AppError::Internal(e.to_string()))??;
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))??;
 
     Ok(Json(serde_json::json!({"ok": true})))
 }
@@ -334,7 +422,9 @@ async fn admin_resync(
             vec![cid.clone()]
         } else {
             let mut stmt = conn.prepare("SELECT id FROM clients")?;
-            let result = stmt.query_map([], |row| row.get(0))?.collect::<Result<Vec<_>, _>>()?;
+            let result = stmt
+                .query_map([], |row| row.get(0))?
+                .collect::<Result<Vec<_>, _>>()?;
             result
         };
         for cid in &clients {
@@ -344,15 +434,17 @@ async fn admin_resync(
             )?;
         }
         Ok::<_, AppError>(clients.len())
-    }).await.map_err(|e| AppError::Internal(e.to_string()))??;
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))??;
 
-    Ok(Json(serde_json::json!({"ok": true, "clients_notified": count})))
+    Ok(Json(
+        serde_json::json!({"ok": true, "clients_notified": count}),
+    ))
 }
 
 // --- Network / Tailscale ---
 
-async fn network_info(
-    State(state): State<AppState>,
-) -> AppResult<Json<NetworkInfo>> {
+async fn network_info(State(state): State<AppState>) -> AppResult<Json<NetworkInfo>> {
     Ok(Json(state.network.clone()))
 }

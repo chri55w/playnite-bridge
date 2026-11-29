@@ -1,10 +1,13 @@
-use std::path::{Path, PathBuf};
 use crate::error::{AppError, AppResult};
+use std::path::{Path, PathBuf};
 
 /// Compute the storage path for an image: `data_dir/images/{first2chars}/{hash}.bin`
 fn image_path(data_dir: &Path, hash: &str) -> PathBuf {
     let prefix = if hash.len() >= 2 { &hash[..2] } else { hash };
-    data_dir.join("images").join(prefix).join(format!("{hash}.bin"))
+    data_dir
+        .join("images")
+        .join(prefix)
+        .join(format!("{hash}.bin"))
 }
 
 /// Store image bytes on disk, content-addressed by hash.
@@ -27,8 +30,7 @@ pub fn exists(data_dir: &Path, hash: &str) -> bool {
 /// Load image bytes from disk.
 pub fn load(data_dir: &Path, hash: &str) -> AppResult<Vec<u8>> {
     let path = image_path(data_dir, hash);
-    std::fs::read(&path)
-        .map_err(|e| AppError::NotFound(format!("Image {hash} not found: {e}")))
+    std::fs::read(&path).map_err(|e| AppError::NotFound(format!("Image {hash} not found: {e}")))
 }
 
 /// Remove images from disk that are not referenced by any game in the DB.
@@ -41,12 +43,16 @@ pub fn remove_unused(data_dir: &Path, db: &super::Db) -> AppResult<usize> {
     }
 
     let mut removed = 0;
-    for prefix_entry in std::fs::read_dir(&images_dir).map_err(|e| AppError::Internal(e.to_string()))? {
+    for prefix_entry in
+        std::fs::read_dir(&images_dir).map_err(|e| AppError::Internal(e.to_string()))?
+    {
         let prefix_entry = prefix_entry.map_err(|e| AppError::Internal(e.to_string()))?;
         if !prefix_entry.path().is_dir() {
             continue;
         }
-        for file_entry in std::fs::read_dir(prefix_entry.path()).map_err(|e| AppError::Internal(e.to_string()))? {
+        for file_entry in
+            std::fs::read_dir(prefix_entry.path()).map_err(|e| AppError::Internal(e.to_string()))?
+        {
             let file_entry = file_entry.map_err(|e| AppError::Internal(e.to_string()))?;
             let file_name = file_entry.file_name();
             let name = file_name.to_string_lossy();
@@ -72,8 +78,15 @@ mod tests {
     fn temp_dir() -> PathBuf {
         static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        let dir = std::env::temp_dir().join(format!("ps_test_{}_{}_{}", std::process::id(), n,
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().subsec_nanos()));
+        let dir = std::env::temp_dir().join(format!(
+            "ps_test_{}_{}_{}",
+            std::process::id(),
+            n,
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .subsec_nanos()
+        ));
         std::fs::create_dir_all(dir.join("images")).unwrap();
         dir
     }

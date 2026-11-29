@@ -1,11 +1,11 @@
+use crate::api::AppState;
+use crate::db;
 use axum::{
     extract::{Request, State},
     http::StatusCode,
     middleware::Next,
     response::Response,
 };
-use crate::api::AppState;
-use crate::db;
 
 pub async fn require_auth(
     State(state): State<AppState>,
@@ -33,7 +33,10 @@ pub async fn require_auth(
     let db = state.db.clone();
     let token_owned = token.to_string();
     let valid = tokio::task::spawn_blocking(move || {
-        db::clients::find_by_api_key(&db, &token_owned).ok().flatten().is_some()
+        db::clients::find_by_api_key(&db, &token_owned)
+            .ok()
+            .flatten()
+            .is_some()
     })
     .await
     .unwrap_or(false);

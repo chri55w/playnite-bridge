@@ -26,7 +26,11 @@ pub fn enable() -> std::io::Result<()> {
     // but Run entries don't set CWD. Use --config with absolute path.
     let exe_dir = exe.parent().map(|p| p.to_path_buf()).unwrap_or_default();
     let config_path = exe_dir.join("config.toml");
-    let cmd = format!("\"{}\" --config \"{}\"", exe.display(), config_path.display());
+    let cmd = format!(
+        "\"{}\" --config \"{}\"",
+        exe.display(),
+        config_path.display()
+    );
 
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     let (key, _) = hkcu.create_subkey(RUN_KEY)?;
@@ -48,8 +52,14 @@ pub fn disable() -> std::io::Result<()> {
 }
 
 #[cfg(not(windows))]
-pub fn is_enabled() -> bool { false }
+pub fn is_enabled() -> bool {
+    false
+}
 #[cfg(not(windows))]
-pub fn enable() -> std::io::Result<()> { Ok(()) }
+pub fn enable() -> std::io::Result<()> {
+    Ok(())
+}
 #[cfg(not(windows))]
-pub fn disable() -> std::io::Result<()> { Ok(()) }
+pub fn disable() -> std::io::Result<()> {
+    Ok(())
+}

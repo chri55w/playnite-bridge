@@ -1,7 +1,7 @@
-pub mod migrations;
 pub mod clients;
 pub mod games;
 pub mod images;
+pub mod migrations;
 
 use rusqlite::Connection;
 use std::path::Path;
@@ -11,12 +11,14 @@ pub type Db = Arc<Mutex<Connection>>;
 
 pub fn open(path: &Path) -> Result<Db, rusqlite::Error> {
     let conn = Connection::open(path)?;
-    conn.execute_batch("
+    conn.execute_batch(
+        "
         PRAGMA journal_mode = WAL;
         PRAGMA synchronous = NORMAL;
         PRAGMA foreign_keys = ON;
         PRAGMA busy_timeout = 5000;
-    ")?;
+    ",
+    )?;
     Ok(Arc::new(Mutex::new(conn)))
 }
 
