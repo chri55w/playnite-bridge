@@ -22,7 +22,7 @@ COPY LICENSE /opt/playnite-bridge/LICENSE
 RUN chmod -R a+rX /opt/playnite-bridge
 LABEL org.opencontainers.image.source="https://github.com/rollacode/playnite-bridge" \
       org.opencontainers.image.revision="${SOURCE_REVISION}" \
-      org.opencontainers.image.version="1.5.3-headless.5"
+      org.opencontainers.image.version="1.5.3.4"
 ENV HOME=/data
 WORKDIR /data
 USER 10001:10001

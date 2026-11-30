@@ -1,52 +1,143 @@
-# Playnite Bridge Docker deployment
+# Deploying the sync server with Docker
 
-This directory builds and runs the Playnite Bridge sync backend on a Linux Docker
-host. It is an independent Compose project and does not configure a reverse
-proxy, VPN, DNS, or firewall.
+The Docker image runs the Playnite Bridge sync server and its web dashboard on a
+Linux Docker host. Install the Playnite Bridge plugin separately on each Windows
+PC running Playnite.
 
-## Start
+## Before you start
 
-Run these commands from this directory:
+You need Docker Engine, the Docker Compose plugin, Git, and a Linux host with
+space for the game database and artwork. The host must be reachable from your
+Playnite PCs through a network you trust.
+
+The dashboard can manage client connections without a dashboard login. Keep it
+on a trusted network; do not expose it directly to the internet. The supplied
+Compose file binds the port to loopback by default. If other machines need
+access, configure an appropriate private interface, VPN or authenticated
+reverse proxy and firewall for your setup.
+
+Clone the repository and enter the deployment directory:
+
+```bash
+git clone https://github.com/chri55w/playnite-bridge.git
+cd playnite-bridge/deploy/docker
+```
+
+Create the persistent data directory. The container runs as UID and GID 10001:
 
 ```bash
 sudo install -d -o 10001 -g 10001 -m 0700 data
+```
+
+The supplied `config.toml` stores the SQLite database under `/data` and listens
+on port 19822 inside the container. Compose mounts it read-only. The database,
+client credentials and artwork persist in `./data` across container updates.
+
+## Option 1: Use a release image
+
+When a release image is available, use the full image name and tag supplied in
+its release notes. No registry image is configured by default in this
+repository. Set `PLAYNITE_IMAGE` to that name; the example below is a placeholder,
+not a published image address:
+
+```bash
+export PLAYNITE_IMAGE=registry.example.com/owner/playnite-bridge:1.5.3.4
+docker compose pull
+docker compose up -d --no-build --wait
+```
+
+Keep `PLAYNITE_IMAGE` set when running later Compose commands, or set it in a
+local `.env` file in this directory. Use the image name from the release rather
+than assuming a registry address.
+
+## Option 2: Build from source
+
+Check out the commit or release you want to run, then build and start it:
+
+```bash
 docker compose build
 docker compose up -d --wait
+```
+
+The default local image name is `playnite-bridge:1.5.3.4`. The build runs the
+sync server's Rust tests before building the release binary. Docker needs
+network access to obtain the base images and dependencies on an initial build.
+
+## Check the server and connect Playnite
+
+On the Docker host:
+
+```bash
 docker compose ps
 curl --fail http://127.0.0.1:19822/api/dashboard/overview
+docker compose logs --tail=100
 ```
 
-The database and uploaded artwork persist in `./data`. The service runs as UID
-and GID `10001`; if Docker cannot write the directory, make that directory owned
-by `10001:10001` before starting it. `config.toml` is mounted read-only.
+Open `http://127.0.0.1:19822` in a browser on the Docker host, or use your
+configured private address or reverse proxy from another machine. In Playnite,
+open **Settings > Plugins > Playnite Bridge > Sync**, connect to the server and
+approve the connection using the registration code or dashboard.
 
-The default published address is `127.0.0.1:19822`. Choose and configure an
-access boundary appropriate for the host before making it reachable from other
-machines. The dashboard can register and remove clients, so do not expose it to
-untrusted networks.
+To bind to a specific private host interface, set `PLAYNITE_BIND_IP` in your
+environment or local `.env` file before starting Compose. `PLAYNITE_PORT`
+changes the host port. These change the host-side mapping; the server continues
+to listen on port 19822 inside the container.
 
-## Build and validate with disposable data
+## Optional: Wishlist and prices
 
-The validation project uses a separate data directory and port 29822. It creates
-synthetic games, clients, and artwork; never use its data directory for a real
-library.
+To search IGDB and add games to the wishlist, add a `[wishlist]` section to
+`config.toml` with your [IGDB Twitch app credentials](https://api-docs.igdb.com/#account-creation).
+An [IsThereAnyDeal API key](https://isthereanydeal.com/apps/) is optional and
+enables price information:
+
+```toml
+[wishlist]
+igdb_client_id = "your-client-id"
+igdb_client_secret = "your-client-secret"
+itad_api_key = "your-isthereanydeal-api-key"
+itad_country = "GB" # Optional; defaults to US
+```
+
+Keep the populated config private and do not commit credentials. Restart the
+container after changing it:
 
 ```bash
-validation_root=$(mktemp -d /var/tmp/playnite-bridge-validation.XXXXXX)
-sudo install -d -o 10001 -g 10001 -m 0700 "$validation_root/data"
-printf 'VALIDATION_DATA_PATH=%s/data\n' "$validation_root" > "$validation_root/compose-vars"
-docker compose --env-file "$validation_root/compose-vars" \
-  -f docker-compose.validation.yml up -d --build --wait
-python3 tests/http_validation.py http://127.0.0.1:29822 --allow-test-data
-docker compose --env-file "$validation_root/compose-vars" \
-  -f docker-compose.validation.yml down
+docker compose restart
 ```
 
-Run the offline checks without Docker:
+## Updating
+
+Back up the data first. For a release image, set `PLAYNITE_IMAGE` to the new
+release tag, then run `docker compose pull` and
+`docker compose up -d --no-build --wait`. For a source build, update your
+checkout to the intended revision, run `docker compose build`, then
+`docker compose up -d --wait`.
+
+For the sync check-in changes in version 1.5.3.4, update the server before
+installing the updated Playnite plugin on each PC. Older plugins do not send
+the new completion check-in, so their last-sync timestamps will not advance
+until they are updated.
+
+## Backups
+
+The included backup tool creates and verifies stopped-service backups. It
+includes the database, artwork and deployment files, which can contain secrets;
+store backups securely. See its commands and options with:
 
 ```bash
-python3 tests/source_checks.py
-docker compose config --quiet
+python3 scripts/backup.py --help
+python3 scripts/backup.py backup --help
+python3 scripts/backup.py restore --help
 ```
 
-Use `python3 scripts/backup.py --help` for the supplied backup and restore tool.
+## Development validation
+
+`docker-compose.validation.yml` is a separate disposable project that uses a
+separate data directory and port 29822. It creates synthetic data: never point
+it at a real library. Its build currently uses the same local image tag as the
+production Compose file, so it can replace that local tag. Use it only when
+you understand the effect on your local images.
+
+The offline source checks can be run from this directory with
+`python3 tests/source_checks.py`. `docker compose config --quiet` additionally
+checks the Compose configuration and requires Docker Compose.
