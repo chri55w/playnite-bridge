@@ -45,6 +45,29 @@ This fork of [rollacode/Playnite Bridge](https://github.com/rollacode/playnite-b
 - **Sync visibility** — expanded sync log, successful no-change check-ins and reliable large-library pagination
 - **Homepage integration** — [custom API widget example](deploy/homepage/services.example.yaml)
 
+## Screenshots
+
+### Overview
+![Dashboard overview showing library statistics, connected clients and recent activity](docs/screenshots/overview.png)
+
+### Library
+![Library cover view with filters and saved views](docs/screenshots/library.png)
+
+### Game details
+![Game details showing metadata, playtime and HowLongToBeat estimates](docs/screenshots/game-details.png)
+
+### Wishlist
+![Wishlist showing game covers, store prices and deal highlights](docs/screenshots/wishlist.png)
+
+<details>
+<summary>Sync log and settings</summary>
+
+![Sync log showing recent operations](docs/screenshots/sync-log.png)
+
+![Dashboard settings including wishlist pricing](docs/screenshots/settings.png)
+
+</details>
+
 ## Installation
 
 ### Sync Backend
