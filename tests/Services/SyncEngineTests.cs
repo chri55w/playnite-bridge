@@ -48,6 +48,53 @@ namespace PlayniteBridge.Tests.Services
         }
 
         [Test]
+        public void PulledDeletionRemovesOnlyTheMatchingStoreRecord()
+        {
+            var api = Substitute.For<IPlayniteAPI>();
+            api.MainView.UIDispatcher.Returns(System.Windows.Threading.Dispatcher.CurrentDispatcher);
+            var steam = new GameSource("Steam");
+            var gog = new GameSource("GOG");
+            api.Database.Sources.Get(steam.Id).Returns(steam);
+            api.Database.Sources.Get(gog.Id).Returns(gog);
+            var target = new Game("Original") { GameId = "123", SourceId = steam.Id };
+            var other = new Game("Other store") { GameId = "123", SourceId = gog.Id };
+            api.Database.Games.GetEnumerator().Returns(_ => new List<Game> {target, other}.GetEnumerator());
+            var engine = new SyncEngine(api, null, new SyncState(), null, null, () => ".");
+            engine.ApplyPulledGames(new List<Dictionary<string, object>> {
+                new Dictionary<string, object> {{"deleted",true}, {"source","steam"}, {"gameId","123"}}
+            });
+            api.Database.Games.Received(1).Remove(target.Id);
+            api.Database.Games.DidNotReceive().Remove(other.Id);
+            Assert.That(engine.ApplyingCollectionChange, Is.False);
+        }
+
+        [Test]
+        public void OfflineDeletionSurvivesRestartUntilBackendAcknowledgesIt()
+        {
+            var directory = System.IO.Directory.CreateDirectory(System.IO.Path.Combine(
+                System.IO.Path.GetTempPath(), Guid.NewGuid().ToString())).FullName;
+            try
+            {
+                var state = SyncState.Load(directory);
+                var client = Substitute.For<SyncClient>("", "");
+                var engine = new SyncEngine(null, client, state, null, null, () => directory);
+                engine.QueueGameEvent(new Game("Example") { GameId = "123" }, "Steam", "delete");
+                state.Save();
+                state = SyncState.Load(directory);
+                engine = new SyncEngine(null, client, state, null, null, () => directory);
+                client.Push("gameEvents", Arg.Any<List<object>>()).Returns((SyncPushResponseFull)null);
+                Assert.Throws<InvalidOperationException>(() => engine.FlushGameEvents());
+                var saved = SyncState.Load(directory).PendingEvents.Single();
+                Assert.That(saved.gameId, Is.EqualTo("123"));
+                Assert.That(saved.source, Is.EqualTo("Steam"));
+                client.Push("gameEvents", Arg.Any<List<object>>()).Returns(new SyncPushResponseFull { accepted = 1 });
+                engine.FlushGameEvents();
+                Assert.That(SyncState.Load(directory).PendingEvents, Is.Empty);
+            }
+            finally { System.IO.Directory.Delete(directory, true); }
+        }
+
+        [Test]
         public void SyncResult_DefaultsToFalse()
         {
             var result = new SyncResult();

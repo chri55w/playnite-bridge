@@ -107,6 +107,8 @@ Sync checks pause while Playnite reports a game running. Successful no-change ch
 
 Games are matched by store ID (e.g. Steam AppID). Games without a source are not synced.
 
+Deleting the last local copy of a synced game removes it from the shared library and other updated clients on their next sync. Offline removals survive a restart. Adding the game to Playnite again records a new addition.
+
 ## AI Integration
 
 ### Quick Start

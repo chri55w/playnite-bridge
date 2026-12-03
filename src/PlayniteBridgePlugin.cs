@@ -139,7 +139,10 @@ namespace PlayniteBridge
             _syncTimer?.Dispose();
             _debounceSyncTimer?.Dispose();
             if (PlayniteApi?.Database?.Games != null)
+            {
                 PlayniteApi.Database.Games.ItemUpdated -= OnGameUpdated;
+                PlayniteApi.Database.Games.ItemCollectionChanged -= OnGameCollectionChanged;
+            }
             _server?.Stop();
             base.Dispose();
         }
@@ -223,6 +226,28 @@ namespace PlayniteBridge
 
             // Listen for game changes (status, categories, playtime edits)
             PlayniteApi.Database.Games.ItemUpdated += OnGameUpdated;
+            PlayniteApi.Database.Games.ItemCollectionChanged += OnGameCollectionChanged;
+        }
+
+        private void OnGameCollectionChanged(object sender, ItemCollectionChangedEventArgs<Game> args)
+        {
+            if (!_syncState.IsRegistered || !_settingsViewModel.Settings.SyncEnabled || _syncEngine.ApplyingCollectionChange) return;
+            lock (_syncState)
+            {
+                foreach (var game in args.RemovedItems ?? Enumerable.Empty<Game>())
+                {
+                    var source = PlayniteApi.Database.Sources.Get(game.SourceId)?.Name;
+                    if (string.IsNullOrEmpty(source) || string.IsNullOrEmpty(game.GameId)) continue;
+                    if (!PlayniteApi.Database.Games.Any(g => g.Id != game.Id && g.GameId == game.GameId &&
+                        string.Equals(g.Source?.Name, source, StringComparison.OrdinalIgnoreCase)))
+                        _syncEngine.QueueGameEvent(game, source, "delete");
+                }
+                foreach (var game in (args.AddedItems ?? Enumerable.Empty<Game>()).Where(SyncEngine.HasCanonicalKey))
+                    _syncEngine.QueueGameEvent(game, game.Source.Name, "add");
+                _syncState.Save();
+            }
+            if (_settingsViewModel.Settings.SyncOnChange && !_api_has_running_game())
+                ThreadPool.QueueUserWorkItem(SyncTimerCallback);
         }
 
         private readonly HashSet<Guid> _pendingGameChanges = new HashSet<Guid>();

@@ -16,6 +16,7 @@ namespace PlayniteBridge.Tests.Server
     {
         private Router _router;
         private IPlayniteAPI _api;
+        private string _dataPath;
 
         [SetUp]
         public void SetUp()
@@ -46,7 +47,9 @@ namespace PlayniteBridge.Tests.Server
             var jsonHelper = new JsonHelper();
             var pluginService = new PluginIntegrationService("C:\\fake\\path");
 
-            var auth = new AuthHandler(() => "C:\\fake\\data", () => false, () => "fake skill");
+            _dataPath = System.IO.Directory.CreateDirectory(System.IO.Path.Combine(
+                System.IO.Path.GetTempPath(), Guid.NewGuid().ToString())).FullName;
+            var auth = new AuthHandler(() => _dataPath, () => false, () => "fake skill");
             auth.LoadOrCreateToken();
 
             var games = new GamesHandler(_api, resolver, serializer);
@@ -59,6 +62,12 @@ namespace PlayniteBridge.Tests.Server
             var eval = new EvalHandler(_api, null, evalService, jsonHelper, serializer);
 
             _router = new Router(_api, games, query, collections, view, app, automation, auth, pluginData, eval);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (_dataPath != null) System.IO.Directory.Delete(_dataPath, true);
         }
 
         [Test]

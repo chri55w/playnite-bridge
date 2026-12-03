@@ -48,28 +48,124 @@ async fn complete(
 #[cfg(test)]
 mod completion_tests {
     use super::*;
-    use axum::{body::Body, http::{Request, StatusCode}};
+    use axum::{
+        body::Body,
+        http::{Request, StatusCode},
+    };
     use tower::ServiceExt;
 
-    #[tokio::test]
-    async fn completion_requires_client_auth_and_updates_timestamps_without_log_entries() {
+    fn test_router() -> (db::Db, Router) {
         let db = db::open_in_memory().unwrap();
         db::migrations::run(&db).unwrap();
         db.lock().unwrap().execute("INSERT INTO clients (id, name, api_key, status, created_at) VALUES ('client', 'Desktop', 'key', 'active', '2020-01-01')", []).unwrap();
         let state = AppState {
-            db: db.clone(), admin_key: "admin".into(), registration_code: "code".into(),
-            network: NetworkInfo { local_ip: None, tailscale_ip: None, tailscale_hostname: None, port: 19822, connect_url: String::new(), has_tailscale: false },
-            data_dir: Default::default(), wishlist_catalog: crate::api::wishlist::Catalog::new(None).unwrap(),
+            db: db.clone(),
+            admin_key: "admin".into(),
+            registration_code: "code".into(),
+            network: NetworkInfo {
+                local_ip: None,
+                tailscale_ip: None,
+                tailscale_hostname: None,
+                port: 19822,
+                connect_url: String::new(),
+                has_tailscale: false,
+            },
+            data_dir: Default::default(),
+            wishlist_catalog: crate::api::wishlist::Catalog::new(None).unwrap(),
         };
         let router = crate::api::router(state, None);
-        let request = |token: &str| Request::builder().method("POST").uri("/api/sync/complete").header("authorization", format!("Bearer {token}")).body(Body::empty()).unwrap();
-        assert_eq!(router.clone().oneshot(request("bad")).await.unwrap().status(), StatusCode::UNAUTHORIZED);
-        assert_eq!(router.oneshot(request("key")).await.unwrap().status(), StatusCode::OK);
+        (db, router)
+    }
+
+    #[tokio::test]
+    async fn completion_requires_client_auth_and_updates_timestamps_without_log_entries() {
+        let (db, router) = test_router();
+        let request = |token: &str| {
+            Request::builder()
+                .method("POST")
+                .uri("/api/sync/complete")
+                .header("authorization", format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap()
+        };
+        assert_eq!(
+            router
+                .clone()
+                .oneshot(request("bad"))
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            router.oneshot(request("key")).await.unwrap().status(),
+            StatusCode::OK
+        );
         let client = db::clients::find_by_id(&db, "client").unwrap().unwrap();
         assert!(client.last_seen.is_some());
         assert_eq!(client.last_seen, client.last_sync);
-        let logs: i64 = db.lock().unwrap().query_row("SELECT COUNT(*) FROM sync_log", [], |row| row.get(0)).unwrap();
+        let logs: i64 = db
+            .lock()
+            .unwrap()
+            .query_row("SELECT COUNT(*) FROM sync_log", [], |row| row.get(0))
+            .unwrap();
         assert_eq!(logs, 0);
+    }
+
+    #[tokio::test]
+    async fn offline_peer_pulls_deletion_after_pushing_its_stale_copy() {
+        let (db, router) = test_router();
+        db.lock().unwrap().execute("INSERT INTO clients(id,name,api_key,status) VALUES('peer','Peer','peer-key','active')",[]).unwrap();
+        async fn call(
+            router: &Router,
+            key: &str,
+            uri: &str,
+            payload: Option<serde_json::Value>,
+        ) -> serde_json::Value {
+            let req = Request::builder()
+                .method(if payload.is_some() { "POST" } else { "GET" })
+                .uri(uri)
+                .header("authorization", format!("Bearer {key}"))
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    payload.map(|p| p.to_string()).unwrap_or_default(),
+                ))
+                .unwrap();
+            let res = router.clone().oneshot(req).await.unwrap();
+            assert_eq!(res.status(), StatusCode::OK);
+            serde_json::from_slice(&axum::body::to_bytes(res.into_body(), 100000).await.unwrap())
+                .unwrap()
+        }
+        let game =
+            serde_json::json!({"id":"original","name":"Example","source":"Steam","gameId":"10"});
+        let push = |entity, item| Some(serde_json::json!({"entityType":entity,"items":[item]}));
+        let post = "/api/sync/push";
+        let pull = "/api/sync/pull?entity_type=gameEvents&since=";
+        call(&router, "key", post, push("games", game.clone())).await;
+        let initial = call(&router, "peer-key", &format!("{pull}0"), None).await;
+        let event = serde_json::json!({"operation":"delete","source":"Steam","gameId":"10","time":"2026-01-01T00:00:00Z"});
+        let ack = call(&router, "key", post, push("gameEvents", event)).await;
+        assert_eq!(ack["accepted"], 1);
+        let stale = call(&router, "peer-key", post, push("games", game.clone())).await;
+        assert_eq!(stale["skipped"], 1);
+        let deleted = call(
+            &router,
+            "peer-key",
+            &format!("{pull}{}", initial["cursor"].as_str().unwrap()),
+            None,
+        )
+        .await;
+        assert_eq!(deleted["items"][0]["deleted"], true);
+        let add = serde_json::json!({"operation":"add","time":"2026-01-02T00:00:00Z","game":game});
+        call(&router, "key", post, push("gameEvents", add)).await;
+        let restored = call(
+            &router,
+            "peer-key",
+            &format!("{pull}{}", deleted["cursor"].as_str().unwrap()),
+            None,
+        )
+        .await;
+        assert_eq!(restored["items"][0]["name"], "Example");
     }
 }
 
@@ -175,6 +271,7 @@ async fn push(
 
         match req.entity_type.as_str() {
             "games" => push_games(&db, &client_id, &req, &data_dir),
+            "gameEvents" => push_events(&db, &client_id, &req),
             other => Err(AppError::BadRequest(format!(
                 "Unknown entity_type: {other}"
             ))),
@@ -184,6 +281,46 @@ async fn push(
     .map_err(|e| AppError::Internal(e.to_string()))??;
 
     Ok(Json(result))
+}
+
+fn push_events(db: &db::Db, client: &str, req: &SyncPushRequest) -> AppResult<SyncPushResponse> {
+    let mut conflicts = 0;
+    for item in &req.items {
+        let field = |key: &str| {
+            item[key]
+                .as_str()
+                .ok_or_else(|| AppError::BadRequest(format!("Missing {key}")))
+        };
+        let time = chrono::DateTime::parse_from_rfc3339(field("time")?)
+            .map_err(|_| AppError::BadRequest("Invalid event time".into()))?
+            .with_timezone(&chrono::Utc)
+            .to_rfc3339_opts(chrono::SecondsFormat::Nanos, true);
+        match field("operation")? {
+            "delete" => {
+                if !db::games::delete_event(db, field("source")?, field("gameId")?, &time, client)?
+                {
+                    conflicts += 1;
+                }
+            }
+            "add" => {
+                let game: Game = serde_json::from_value(item["game"].clone())
+                    .map_err(|e| AppError::BadRequest(e.to_string()))?;
+                if let Some(id) = db::games::upsert_event(db, &game, client, Some(&time))? {
+                    upsert_client_game(db, client, &id, &game)?;
+                } else {
+                    conflicts += 1;
+                }
+            }
+            _ => return Err(AppError::BadRequest("Unknown game operation".into())),
+        }
+    }
+    Ok(SyncPushResponse {
+        accepted: req.items.len(),
+        skipped: 0,
+        conflicts,
+        new_cursor: String::new(),
+        missing_images: Vec::new(),
+    })
 }
 
 fn push_games(
@@ -298,7 +435,7 @@ fn upsert_client_game(
     let now = chrono::Utc::now().to_rfc3339();
     conn.execute(
         "INSERT INTO client_games (client_id, game_id, is_installed, playtime, play_count, last_activity, last_synced, client_modified)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8 WHERE EXISTS(SELECT 1 FROM games WHERE id=?2)
          ON CONFLICT(client_id, game_id) DO UPDATE SET
             is_installed = excluded.is_installed, playtime = excluded.playtime,
             play_count = excluded.play_count, last_activity = excluded.last_activity,
@@ -328,6 +465,7 @@ async fn pull(
         let limit = query.limit.unwrap_or(500);
 
         match query.entity_type.as_deref().unwrap_or("games") {
+            "gameEvents" => db::games::change_page(&db, since, limit),
             "games" => {
                 let (games, has_more, cursor) = db::games::changed_since(&db, since, limit)?;
                 let items = games

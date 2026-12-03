@@ -24,6 +24,47 @@ namespace PlayniteBridge.Services
         private readonly object _syncLock = new object();
         private volatile bool _isSyncing;
         internal volatile bool IsApplyingPull;
+        [ThreadStatic] private static bool applyingCollectionChange;
+        internal bool ApplyingCollectionChange => applyingCollectionChange;
+
+        internal void QueueGameEvent(Game game, string source, string operation)
+        {
+            _state.PendingEvents.RemoveAll(e => e.gameId == game.GameId &&
+                string.Equals(e.source, source, StringComparison.OrdinalIgnoreCase));
+            _state.PendingEvents.Add(new GameEvent
+            {
+                operation = operation,
+                time = DateTime.UtcNow.ToString("o"),
+                source = source,
+                gameId = game.GameId,
+                LocalId = game.Id
+            });
+        }
+
+        internal void FlushGameEvents()
+        {
+            List<GameEvent> pending;
+            lock (_state) pending = _state.PendingEvents.ToList();
+            foreach (var e in pending)
+            {
+                var local = e.operation == "add" ? _api.Database.Games.Get(e.LocalId) : null;
+                if (e.operation == "delete" || local != null)
+                {
+                    var item = new
+                    {
+                        e.operation,
+                        e.time,
+                        e.source,
+                        e.gameId,
+                        game = local == null ? null : _serializer.SerializeForSync(local, _api.Database)
+                    };
+                    var response = _client.Push("gameEvents", new List<object> { item });
+                    if (response?.accepted != 1) throw new InvalidOperationException("Game change was not acknowledged. Check backend connectivity and version.");
+                    if (response.conflicts > 0) _state.GameRevision = null;
+                }
+                lock (_state) { _state.PendingEvents.Remove(e); _state.Save(); }
+            }
+        }
 
         public bool IsSyncing => _isSyncing;
         public bool SyncImages { get; set; } = true;
@@ -192,6 +233,8 @@ namespace PlayniteBridge.Services
                 }
 
                 // 2. Push changed games
+                if (fullResync) _state.GameRevision = null;
+                FlushGameEvents();
                 var pushResult = PushChangedGames(fullResync);
                 if (!pushResult.Success) throw new InvalidOperationException(pushResult.Error ?? "Push failed");
                 result.GamesPushed = pushResult.GamesPushed;
@@ -307,16 +350,16 @@ namespace PlayniteBridge.Services
         private SyncResult PullChanges()
         {
             var result = new SyncResult { Success = true };
-            var since = _state.LastPullCursor ?? "1970-01-01T00:00:00Z";
+            var since = _state.GameRevision ?? "0";
             bool hasMore = true;
 
             while (hasMore)
             {
-                var response = _client.Pull("games", since);
+                var response = _client.Pull("gameEvents", since);
                 if (response == null)
                 {
                     result.Success = false;
-                    result.Error = "Pull failed";
+                    result.Error = "Game change pull failed. Check connectivity and upgrade the sync backend for game deletion support.";
                     break;
                 }
 
@@ -330,7 +373,7 @@ namespace PlayniteBridge.Services
                     // Download missing images in background
                     if (SyncImages)
                     {
-                        var items_copy = response.items;
+                        var items_copy = response.items.Where(item => !item.ContainsKey("deleted")).ToList();
                         System.Threading.ThreadPool.QueueUserWorkItem(_ =>
                         {
                             try { DownloadMissingImages(items_copy); }
@@ -343,23 +386,37 @@ namespace PlayniteBridge.Services
                 hasMore = response.hasMore;
             }
 
-            _state.LastPullCursor = since;
+            _state.GameRevision = since;
             _state.Save();
             return result;
         }
 
         /// <summary>Apply pulled games to local DB. Returns (updated, created).</summary>
-        private Tuple<int, int> ApplyPulledGames(List<Dictionary<string, object>> items)
+        internal Tuple<int, int> ApplyPulledGames(List<Dictionary<string, object>> items)
         {
             int updated = 0, created = 0;
 
-            IsApplyingPull = true;
             _api.MainView.UIDispatcher.Invoke(() =>
             {
-                foreach (var data in items)
+                IsApplyingPull = applyingCollectionChange = true;
+                try
                 {
-                    try
+                    foreach (var data in items)
                     {
+                        var source = GetString(data, "source");
+                        var storeId = GetString(data, "gameId");
+                        lock (_state)
+                        {
+                            if (_state.PendingEvents.Any(e => e.gameId == storeId && string.Equals(e.source, source, StringComparison.OrdinalIgnoreCase)))
+                                throw new InvalidOperationException("Local library changed during pull. Retry sync.");
+                        }
+                        if (data.ContainsKey("deleted"))
+                        {
+                            foreach (var g in _api.Database.Games.Where(g => g.GameId == storeId &&
+                                string.Equals(_api.Database.Sources.Get(g.SourceId)?.Name, source, StringComparison.OrdinalIgnoreCase)).ToList())
+                                _api.Database.Games.Remove(g.Id);
+                            continue;
+                        }
                         var local = FindLocalGame(data);
                         if (local != null)
                         {
@@ -379,13 +436,9 @@ namespace PlayniteBridge.Services
                             }
                         }
                     }
-                    catch (Exception ex)
-                    {
-                        Logger.Warn($"Failed to apply game: {ex.Message}");
-                    }
                 }
+                finally { IsApplyingPull = applyingCollectionChange = false; }
             });
-            IsApplyingPull = false;
 
             return Tuple.Create(updated, created);
         }

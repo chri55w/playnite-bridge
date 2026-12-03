@@ -31,6 +31,11 @@ pub fn run(db: &Db) -> Result<(), rusqlite::Error> {
         (6, "006_hltb", MIGRATION_006),
         (7, "007_wishlist_price_settings", MIGRATION_007),
         (8, "008_wishlist_order", MIGRATION_008),
+        (
+            9,
+            "009_game_changes",
+            include_str!("../../migrations/009_game_changes.sql"),
+        ),
     ];
 
     for (id, name, sql) in migrations {
@@ -41,11 +46,13 @@ pub fn run(db: &Db) -> Result<(), rusqlite::Error> {
         )?;
 
         if !applied {
-            conn.execute_batch(sql)?;
-            conn.execute(
+            let tx = conn.unchecked_transaction()?;
+            tx.execute_batch(sql)?;
+            tx.execute(
                 "INSERT INTO _migrations (id, name) VALUES (?1, ?2)",
                 rusqlite::params![id, name],
             )?;
+            tx.commit()?;
             tracing::info!("Applied migration {name}");
         }
     }

@@ -66,7 +66,7 @@ namespace PlayniteBridge.Services
             return result != null ? _json.Deserialize<SyncClientStatus>(result) : null;
         }
 
-        public SyncPushResponseFull Push(string entityType, List<object> items, List<object> removals = null)
+        public virtual SyncPushResponseFull Push(string entityType, List<object> items, List<object> removals = null)
         {
             var payload = new Dictionary<string, object>
             {

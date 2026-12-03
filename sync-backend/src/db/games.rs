@@ -17,6 +17,15 @@ pub fn canonical_key(source: Option<&str>, game_id: Option<&str>) -> Option<Stri
 
 /// Upsert a game with conflict resolution. Returns Some(canonical_id) if synced, None if unsyncable.
 pub fn upsert(db: &Db, game: &Game, client_id: &str) -> AppResult<Option<String>> {
+    upsert_event(db, game, client_id, None)
+}
+
+pub fn upsert_event(
+    db: &Db,
+    game: &Game,
+    client_id: &str,
+    added_at: Option<&str>,
+) -> AppResult<Option<String>> {
     let canon = canonical_key(game.source.as_deref(), game.game_id.as_deref());
     if canon.is_none() {
         return Ok(None); // unsyncable — no canonical key
@@ -24,6 +33,11 @@ pub fn upsert(db: &Db, game: &Game, client_id: &str) -> AppResult<Option<String>
 
     let conn = db.lock().unwrap();
     let tx = conn.unchecked_transaction()?;
+    let blocked: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM game_changes WHERE game_key=?1 AND active_id IS NULL AND (?2 IS NULL OR event_time >= ?2))",
+        rusqlite::params![canon, added_at], |r| r.get(0))?;
+    if blocked {
+        return Ok(None);
+    }
 
     // Check if a game with this canonical key already exists under a different ID
     let existing_id: Option<String> = if let Some(ref ck) = canon {
@@ -138,8 +152,87 @@ pub fn upsert(db: &Db, game: &Game, client_id: &str) -> AppResult<Option<String>
         )?;
     }
 
+    if let Some(time) = added_at {
+        tx.execute("UPDATE game_changes SET event_time=?2, changed_by=?3 WHERE game_key=?1 AND (event_time IS NULL OR event_time < ?2)", rusqlite::params![canon,time,client_id])?;
+    }
     tx.commit()?;
     Ok(Some(target_id.to_string()))
+}
+
+pub fn delete_event(
+    db: &Db,
+    source: &str,
+    store_id: &str,
+    time: &str,
+    client: &str,
+) -> AppResult<bool> {
+    let key = canonical_key(Some(source), Some(store_id))
+        .ok_or_else(|| AppError::BadRequest("Missing game identity".into()))?;
+    let conn = db.lock().unwrap();
+    let tx = conn.unchecked_transaction()?;
+    let changed = tx.execute(
+        "INSERT OR REPLACE INTO game_changes(game_key,source,store_id,event_time,changed_by)
+        SELECT ?1,?2,?3,?4,?5 WHERE NOT EXISTS(SELECT 1 FROM game_changes WHERE game_key=?1 AND
+        (event_time > ?4 OR (event_time=?4 AND active_id IS NULL)))",
+        rusqlite::params![key, source, store_id, time, client],
+    )?;
+    if changed > 0 {
+        for (table, column) in [
+            ("client_games", "game_id"),
+            ("game_aliases", "canonical_id"),
+            ("collection_tombstones", "game_id"),
+            ("game_collections", "game_id"),
+            ("game_links", "game_id"),
+            ("game_hltb", "game_id"),
+            ("achievements", "game_id"),
+            ("play_sessions", "game_id"),
+        ] {
+            tx.execute(&format!("DELETE FROM {table} WHERE {column} IN (SELECT id FROM games WHERE canonical_key=?1)"), [&key])?;
+        }
+        tx.execute("DELETE FROM games WHERE canonical_key=?1", [&key])?;
+        tx.execute("UPDATE clients SET game_count=(SELECT COUNT(*) FROM client_games WHERE client_id=clients.id)", [])?;
+    }
+    let deleted = tx.query_row(
+        "SELECT active_id IS NULL FROM game_changes WHERE game_key=?1",
+        [&key],
+        |r| r.get(0),
+    )?;
+    tx.commit()?;
+    Ok(deleted)
+}
+
+pub fn change_page(db: &Db, since: &str, limit: i64) -> AppResult<crate::models::SyncPullResponse> {
+    let revision = since
+        .parse::<i64>()
+        .map_err(|_| AppError::BadRequest("Invalid revision".into()))?;
+    if revision < 0 || !(1..=5000).contains(&limit) {
+        return Err(AppError::BadRequest("Invalid page".into()));
+    }
+    let conn = db.lock().unwrap();
+    let mut stmt = conn.prepare("SELECT revision,source,store_id,active_id FROM game_changes WHERE revision>?1 ORDER BY revision LIMIT ?2")?;
+    let mut rows = stmt.query(rusqlite::params![revision, limit + 1])?;
+    let mut items = Vec::new();
+    let mut cursor = revision;
+    let mut has_more = false;
+    while let Some(row) = rows.next()? {
+        if items.len() == limit as usize {
+            has_more = true;
+            break;
+        }
+        cursor = row.get(0)?;
+        let id: Option<String> = row.get(3)?;
+        items.push(if let Some(id) = id {
+            let game = find_on_connection(&conn,&id)?.ok_or_else(||AppError::Internal("Missing changed game".into()))?;
+            serde_json::to_value(game).map_err(|e|AppError::Internal(e.to_string()))?
+        } else {
+            serde_json::json!({"deleted":true,"source":row.get::<_,String>(1)?,"gameId":row.get::<_,String>(2)?})
+        });
+    }
+    Ok(crate::models::SyncPullResponse {
+        items,
+        cursor: cursor.to_string(),
+        has_more,
+    })
 }
 
 /// Process collection removals (tombstones)
@@ -198,6 +291,10 @@ fn upsert_collections(
 
 pub fn find_by_id(db: &Db, id: &str) -> AppResult<Option<Game>> {
     let conn = db.lock().unwrap();
+    find_on_connection(&conn, id)
+}
+
+fn find_on_connection(conn: &rusqlite::Connection, id: &str) -> AppResult<Option<Game>> {
     let mut stmt = conn.prepare(
         "SELECT id, name, sorting_name, description, notes, game_id, source,
                 release_date, community_score, critic_score, user_score,
@@ -655,6 +752,37 @@ mod tests {
             created_at: None,
             updated_at: Some(modified.into()),
         }
+    }
+
+    #[test]
+    fn deleted_game_survives_retry_full_push_and_legacy_pull_until_explicit_readd() {
+        let db = db::open_in_memory().unwrap();
+        db::migrations::run(&db).unwrap();
+        let game = test_game("original", "Playing", "2026-01-01T00:00:00Z");
+        upsert(&db, &game, "first").unwrap();
+        let initial = change_page(&db, "0", 1).unwrap();
+        assert_eq!(initial.items[0]["name"], game.name);
+        let deleted = "2026-01-02T00:00:00Z";
+        delete_event(&db, "steam", "12345", deleted, "first").unwrap();
+        let page = change_page(&db, &initial.cursor, 1).unwrap();
+        assert_eq!(page.items[0]["deleted"], true);
+        delete_event(&db, "steam", "12345", deleted, "first").unwrap();
+        assert!(change_page(&db, &page.cursor, 1).unwrap().items.is_empty());
+        let copy = test_game("other-guid", "Playing", "2026-01-04T00:00:00Z");
+        assert!(upsert(&db, &copy, "second").unwrap().is_none());
+        assert!(changed_since(&db, "1970", 1).unwrap().0.is_empty());
+        assert!(
+            upsert_event(&db, &copy, "second", Some("2026-01-01T00:00:00Z"))
+                .unwrap()
+                .is_none()
+        );
+        upsert_event(&db, &copy, "second", Some("2026-01-03T00:00:00Z")).unwrap();
+        delete_event(&db, "steam", "12345", deleted, "first").unwrap();
+        assert_eq!(
+            change_page(&db, &page.cursor, 1).unwrap().items[0]["id"],
+            "other-guid"
+        );
+        assert_eq!(count(&db).unwrap(), 1);
     }
 
     #[test]

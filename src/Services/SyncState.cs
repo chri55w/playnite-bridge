@@ -1,13 +1,16 @@
 namespace PlayniteBridge.Services
 {
     using System.IO;
+    using System.Collections.Generic;
     using System.Web.Script.Serialization;
     using Playnite.SDK;
 
     internal class SyncState
     {
         private static readonly ILogger Logger = LogManager.GetLogger();
-        private static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
+        private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+        public List<GameEvent> PendingEvents { get; set; } = new List<GameEvent>();
+        public string GameRevision { get; set; }
 
         public string ClientId { get; set; }
         public string ApiKey { get; set; }
@@ -46,14 +49,13 @@ namespace PlayniteBridge.Services
         public void Save()
         {
             if (string.IsNullOrEmpty(_filePath)) return;
-            try
+            lock (this)
             {
                 var json = Json.Serialize(this);
-                File.WriteAllText(_filePath, json, System.Text.Encoding.UTF8);
-            }
-            catch (System.Exception ex)
-            {
-                Logger.Warn($"Failed to save sync state: {ex.Message}");
+                var temporary = _filePath + ".tmp";
+                File.WriteAllText(temporary, json, System.Text.Encoding.UTF8);
+                if (File.Exists(_filePath)) File.Replace(temporary, _filePath, null);
+                else File.Move(temporary, _filePath);
             }
         }
 
@@ -66,7 +68,18 @@ namespace PlayniteBridge.Services
             LastSyncTime = null;
             LastSyncError = null;
             HltbCacheFileVersions = null;
+            GameRevision = null;
+            PendingEvents.Clear();
             Save();
         }
+    }
+
+    internal class GameEvent
+    {
+        public string operation { get; set; }
+        public string time { get; set; }
+        public string source { get; set; }
+        public string gameId { get; set; }
+        public System.Guid LocalId { get; set; }
     }
 }
